@@ -121,17 +121,20 @@ public class GameStartScreen extends javax.swing.JFrame {
     }
 
     public static void main(String args[]) {
+
+        // 1. 🎨 ACTIVAR FLATLAF
         try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
+            // Hace que el marco de la ventana sea oscuro también
+            JFrame.setDefaultLookAndFeelDecorated(true);
+
+            // Iniciamos el tema Oscuro
+            com.formdev.flatlaf.FlatDarkLaf.setup();
+
+        } catch (Exception ex) {
+            System.err.println("No se pudo iniciar FlatLaf");
         }
 
+        // 2. 🚀 INICIAR LA VENTANA
         java.awt.EventQueue.invokeLater(() -> new GameStartScreen().setVisible(true));
     }
 

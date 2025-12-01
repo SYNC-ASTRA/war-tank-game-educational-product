@@ -29,6 +29,10 @@ public class GamePanel extends JPanel {
     private Timer explosionTimer;
     private Point explosionPosition;
 
+    // Resource Caching: Fuentes cargadas una sola vez
+    private static final Font SCORE_FONT = new Font("Verdana", Font.BOLD, 20);
+    private static final Font WINNER_FONT = new Font("Verdana", Font.BOLD, 15);
+
     // Se cargan la animacion de explosiones
     private void loadExplosionFrames() {
         explosionFrames = new ImageIcon[28];
@@ -287,8 +291,7 @@ public class GamePanel extends JPanel {
 
         // --- 2. Texto de los jugadores (Arial, centrado en el bloque) ---
         GameEngine ge = GameEngine.getInstance();
-        Font font = new Font("Verdana", Font.BOLD, 20); // Fuente Arial, negrita, tamaño 16
-        g2d.setFont(font);
+        g2d.setFont(SCORE_FONT); // Usar fuente cacheada
         g2d.setColor(Color.orange);
 
         // Margen horizontal para los textos
@@ -371,11 +374,10 @@ public class GamePanel extends JPanel {
     //Personalizar la ventana después de que se acaba la partida
     private void drawCenteredString(Graphics2D g, String text, Rectangle rect) {
         // Diseñar Texto en la ventana del juego terminado
-        Font font = new Font("Verdana", Font.BOLD, 15);
-        g.setFont(font);
+        g.setFont(WINNER_FONT); // Usar fuente cacheada
 
         // Se posiciona los mensajes en el centro de la ventana
-        FontMetrics metrics = g.getFontMetrics(font);
+        FontMetrics metrics = g.getFontMetrics(WINNER_FONT);
         int x = rect.x + (rect.width - metrics.stringWidth(text)) / 2;
         int y = rect.y - 10 + ((rect.height - metrics.getHeight()) / 2) + metrics.getAscent();
 

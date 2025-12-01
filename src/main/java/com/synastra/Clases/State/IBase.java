@@ -1,0 +1,12 @@
+package com.synastra.Clases.State;
+
+import com.synastra.Clases.Tank;
+
+import java.awt.*;
+
+public interface IBase {
+    int getCurrentHealth(); //Retorna valor de la vida de la base
+    void manageState(Tank tank); //Modifica las velocidades del tanque dependiendo de su base
+    void drawHealthBar(Graphics2D g, double x, double y); //Dibuja la barra de vida del tanque
+    void takeDamage(int damage, Tank tank); //Hace cálculo del daño que recibe
+}

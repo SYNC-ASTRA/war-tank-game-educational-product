@@ -20,8 +20,8 @@ import java.util.List;
 public class Tank {
     private double x, y;
     private double angle;
-    private double speedRotation = 0.07;
-    private double SpeedMove = 3;
+    private double speedRotation = 0.1; // Aumentado de 0.07 a 0.1 para rotación más rápida
+    private double SpeedMove = 4; // Aumentado de 3 a 4 para movimiento más fluido
     private double resistance = 1.0;
     private IBase base;
     private ICanon canon;

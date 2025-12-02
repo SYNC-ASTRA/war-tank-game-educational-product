@@ -33,6 +33,13 @@ public class GamePanel extends JPanel {
     private static final Font SCORE_FONT = new Font("Verdana", Font.BOLD, 20);
     private static final Font WINNER_FONT = new Font("Verdana", Font.BOLD, 15);
 
+    // Cachear valores de transformación para evitar recalcular en cada frame
+    private double cachedScale = 1.0;
+    private double cachedTx = 0;
+    private double cachedTy = 0;
+    private int lastWidth = -1;
+    private int lastHeight = -1;
+
     // Se cargan la animacion de explosiones
     private void loadExplosionFrames() {
         explosionFrames = new ImageIcon[28];
@@ -76,6 +83,10 @@ public class GamePanel extends JPanel {
         setBackground(Color.white);
         setFocusable(true);
         requestFocusInWindow();
+
+        // Habilitar renderizado acelerado por hardware
+        setDoubleBuffered(true);
+        setIgnoreRepaint(false);
 
         addKeyListener(new KeyAdapter() {
             @Override
@@ -284,6 +295,12 @@ public class GamePanel extends JPanel {
         super.paintComponent(g);
         Graphics2D g2d = (Graphics2D) g.create();
 
+        // Activar renderizado de calidad optimizado
+        g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_SPEED);
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+
         // --- 1. Bloque blanco superior (fondo para los puntajes) ---
         int scorePanelHeight = 50; // Altura fija del bloque
         g2d.setColor(Color.WHITE);
@@ -310,17 +327,19 @@ public class GamePanel extends JPanel {
         int gameAreaY = scorePanelHeight; // Empieza después del bloque de puntajes
         int gameAreaHeight = getHeight() - scorePanelHeight;
 
-        // Escala para el laberinto (ajustada al espacio disponible)
-        double scaleX = getWidth() / (double) maze.getWidth();
-        double scaleY = gameAreaHeight / (double) maze.getHigh();
-        double scale = Math.min(scaleX, scaleY);
+        // Cachear escala y transformaciones si el tamaño de ventana no cambió
+        if (lastWidth != getWidth() || lastHeight != getHeight()) {
+            double scaleX = getWidth() / (double) maze.getWidth();
+            double scaleY = gameAreaHeight / (double) maze.getHigh();
+            cachedScale = Math.min(scaleX, scaleY);
+            cachedTx = (getWidth() - maze.getWidth() * cachedScale) / 2;
+            cachedTy = gameAreaY + (gameAreaHeight - maze.getHigh() * cachedScale) / 2;
+            lastWidth = getWidth();
+            lastHeight = getHeight();
+        }
 
-        // Centrar el juego horizontalmente
-        double tx = (getWidth() - maze.getWidth() * scale) / 2;
-        double ty = gameAreaY + (gameAreaHeight - maze.getHigh() * scale) / 2;
-
-        g2d.translate(tx, ty);
-        g2d.scale(scale, scale);
+        g2d.translate(cachedTx, cachedTy);
+        g2d.scale(cachedScale, cachedScale);
 
         // Dibujar laberinto y tanques
         maze.draw(g2d);

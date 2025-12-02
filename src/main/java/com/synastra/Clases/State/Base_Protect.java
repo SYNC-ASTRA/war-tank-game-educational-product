@@ -34,7 +34,7 @@ public class Base_Protect implements IBase {
 
     @Override
     public void manageState(Tank tank) {
-        tank.setVelocidad(3);//Se actualiza la velocidad del tanque
+        tank.setVelocidad(4);//Se actualiza la velocidad del tanque (aumentado de 3 a 4)
         tank.setResistencia(0.12);//Y tambien se actualiza su resistencia
     }
 

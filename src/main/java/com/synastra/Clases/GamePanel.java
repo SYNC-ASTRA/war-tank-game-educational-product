@@ -112,8 +112,8 @@ public class GamePanel extends JPanel {
 
         GameEngine ge = GameEngine.getInstance();
         //Se crean los tanques, con sus colores y posiciones respectivas
-        tank1 = new Tank(p1.x, p1.y, ge.getPlayer1BodyColor(), ge.getPlayer1CannonColor(), maze);
-        tank2 = new Tank(p2.x, p2.y, ge.getPlayer2BodyColor(), ge.getPlayer2CannonColor(), maze);
+        tank1 = new Tank(p1.x, p1.y, ge.getPlayer1BodyColor(), ge.getPlayer1CannonColor(), maze, ge.getPlayer1Name());
+        tank2 = new Tank(p2.x, p2.y, ge.getPlayer2BodyColor(), ge.getPlayer2CannonColor(), maze, ge.getPlayer2Name());
     }
 
     //Se prepara la ventana de opciones

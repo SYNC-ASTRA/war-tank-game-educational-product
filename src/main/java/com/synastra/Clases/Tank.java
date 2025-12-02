@@ -31,14 +31,16 @@ public class Tank {
     private Maze maze;
     private BufferedImage imageBaseNow;
     private Clip moveClip;
+    private String playerName;
 
     // Cada Tanque tiene una posicion en el mapa y sus colores correspondientes
-    public Tank(double x, double y, Color colorBase, Color colorCanon, Maze maze) {
+    public Tank(double x, double y, Color colorBase, Color colorCanon, Maze maze, String playerName) {
         this.x = x;
         this.y = y;
         this.colorBase = colorBase;
         this.colorCanon = colorCanon;
         this.maze = maze;
+        this.playerName = playerName;
         this.base = new Base_Default(colorBase);
         this.canon = new CanonDefault(colorCanon);
         this.base.manageState(this);
@@ -155,7 +157,7 @@ public class Tank {
     // Método auxiliar para colisión con muros
     private boolean willCollideWithWalls(double newX, double newY) {
         double radius = 20;
-        int checkPoints = 12;
+        int checkPoints = 8; // Reducido de 12 a 8 para mejorar rendimiento
 
         for (int i = 0; i < checkPoints; i++) {
             double checkAngle = 2 * Math.PI * i / checkPoints;
@@ -173,7 +175,7 @@ public class Tank {
     // Detecta todas las colisiones que pueden haber en el juego
     private boolean canMoveTo(double newX, double newY, List<Tank> allTanks) {
         double radius = 20;
-        int steps = 8;
+        int steps = 3; // Reducido de 8 a 3 para mejorar rendimiento
 
         // Verificar colisión con muros
         for (int i = 1; i <= steps; i++) {
@@ -246,7 +248,7 @@ public class Tank {
         canon.getBullets().forEach(b -> b.draw(g));
 
         // Dibujar barra de salud (delegado a la base)
-        base.drawHealthBar(g, x, y);
+        base.drawHealthBar(g, x, y, playerName);
     }
 
     // Modo de jeugo en el que se observa las areas que conforma cada tanque
@@ -287,6 +289,7 @@ public class Tank {
     public double getAngle(){
         return angle;
     };
+    public String getPlayerName() { return playerName; }
     public void setVelocidad(double speed) { this.SpeedMove = speed; }
     public void setResistencia(double resistance) { this.resistance = resistance; }
 

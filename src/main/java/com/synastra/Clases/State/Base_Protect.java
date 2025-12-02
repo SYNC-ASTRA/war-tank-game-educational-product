@@ -39,7 +39,7 @@ public class Base_Protect implements IBase {
     }
 
     @Override
-    public void drawHealthBar(Graphics2D g, double x, double y) {
+    public void drawHealthBar(Graphics2D g, double x, double y, String playerName) {
         // Barra de salud más grande para la base protegida
         int barWidth = 80;
         g.setColor(Color.RED);// Fondo rojo que representa la salud perdida
@@ -48,5 +48,14 @@ public class Base_Protect implements IBase {
         g.setColor(Color.GREEN);// Dibujamos la barra de salud actual encima del fondo
         g.fillRect((int)x - barWidth/2, (int)y - 30,
                 (int)(barWidth * ((double)currentHealth / maxHealth)), 5);
+
+        // Dibujar el nombre del jugador encima de la barra de salud
+        if (playerName != null && !playerName.isEmpty()) {
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Arial", Font.BOLD, 10));
+            FontMetrics fm = g.getFontMetrics();
+            int textWidth = fm.stringWidth(playerName);
+            g.drawString(playerName, (int)x - textWidth/2, (int)y - 35);
+        }
     }
 }

@@ -18,7 +18,7 @@
             <configuration>
               <transformers>
                 <transformer>
-                  <mainClass>com.synastra.GUI.GameStartScreen</mainClass>
+                  <mainClass>com.syncastra.GUI.GameStartScreen</mainClass>
                 </transformer>
               </transformers>
             </configuration>

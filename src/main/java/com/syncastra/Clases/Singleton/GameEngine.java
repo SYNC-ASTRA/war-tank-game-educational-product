@@ -60,7 +60,7 @@ public class GameEngine {
     }
 
     // Método que hará que las imágenes se carguen de manera segura
-    private BufferedImage UploadImageSecure(String routeResource) {
+    public BufferedImage UploadImageSecure(String routeResource) {
         // Verificar si se cargó correctamente las imágenes
         try (InputStream is = getClass().getResourceAsStream(routeResource)) {
             if (is != null) {

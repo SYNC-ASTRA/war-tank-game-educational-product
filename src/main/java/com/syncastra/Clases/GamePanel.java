@@ -11,6 +11,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
@@ -43,34 +44,24 @@ public class GamePanel extends JPanel {
     // Se cargan la animacion de explosiones
     private void loadExplosionFrames() {
         explosionFrames = new ImageIcon[28];
-        explosionFrames[0] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion1.png"));
-        explosionFrames[1] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion2.png"));
-        explosionFrames[2] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion3.png"));
-        explosionFrames[3] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion4.png"));
-        explosionFrames[4] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion5.png"));
-        explosionFrames[5] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion6.png"));
-        explosionFrames[6] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion7.png"));
-        explosionFrames[7] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion8.png"));
-        explosionFrames[8] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion9.png"));
-        explosionFrames[9] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion10.png"));
-        explosionFrames[10] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion11.png"));
-        explosionFrames[11] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion12.png"));
-        explosionFrames[12] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion13.png"));
-        explosionFrames[13] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion14.png"));
-        explosionFrames[14] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion15.png"));
-        explosionFrames[15] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion16.png"));
-        explosionFrames[16] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion17.png"));
-        explosionFrames[17] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion18.png"));
-        explosionFrames[18] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion19.png"));
-        explosionFrames[19] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion20.png"));
-        explosionFrames[20] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion21.png"));
-        explosionFrames[21] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion22.png"));
-        explosionFrames[22] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion23.png"));
-        explosionFrames[23] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion24.png"));
-        explosionFrames[24] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion25.png"));
-        explosionFrames[25] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion26.png"));
-        explosionFrames[26] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion27.png"));
-        explosionFrames[27] = new ImageIcon(getClass().getResource("/ResourcesClases/Explosion/Explosion28.png"));
+
+        for (int i = 0; i < explosionFrames.length; i++) {
+            // Calculamos el número de la imagen, en este caso son 28 frames que conforman la animacion de la explosion
+            int frameNumber = i + 1;
+
+            // Construimos la ruta dinámicamente
+            String path = "/ResourcesClases/Explosion/Explosion" + frameNumber + ".png";
+
+            // Esta es una forma segura de cargar imágenes y estaremos reutilizando el método
+            //  UploadImageSecure para evitar errores si falta una imagen
+            BufferedImage img = GameEngine.getInstance().UploadImageSecure(path);
+            if (img != null) {
+                explosionFrames[i] = new ImageIcon(img);
+            } else {
+                // Opcional: Cargar una imagen de error o dejar vacío para que no rompa el juego
+                System.err.println("Falta el frame de explosión: " + frameNumber);
+            }
+        }
     }
 
     // Inicia el juego con todo lo necesario

@@ -102,5 +102,6 @@ Esto garantiza que el proyecto permanecerá libre, abierto y educativo para siem
 ---
 
 <div align="center">
-  <sub>Desarrollado con ❤️ y código por el equipo <b>SYNC-ASTRA</b></sub>
+  <sub>Desarrollado con ❤️ y código por el equipo 
+    <br><b>SYNC-ASTRA</b></sub>
 </div>

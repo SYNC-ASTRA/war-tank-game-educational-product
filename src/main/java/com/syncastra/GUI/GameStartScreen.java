@@ -92,7 +92,14 @@ public class GameStartScreen extends javax.swing.JFrame {
     private void btnCreditosActionPerformed(java.awt.event.ActionEvent evt) {
         JOptionPane.showMessageDialog(
         this,
-        "Créditos:\n- Aquino Teppo Omar Efrain\n- Chung Coelho Victor Elías\n- Cusquisiban Salazar Noemi Noelia\n- Espinoza Fernández Gabriela Isabel\n- Vasquez Valderrama Italo Fabián",
+                """
+                        - Italo Vasquez
+                        - Victor Chung
+                        - Gabriela Espinoza
+                        - Noemi Cusquisiban
+                        - Omar Aquino
+                        - Renzo Sandoval
+                        """,
         "Créditos del Juego",
             JOptionPane.INFORMATION_MESSAGE
     );

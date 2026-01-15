@@ -1,0 +1,10 @@
+<component name="ArtifactManager">
+  <artifact type="jar" name="WarTankGame:jar">
+    <output-path>$PROJECT_DIR$/out/artifacts/WarTankGame_jar</output-path>
+    <root id="archive" name="WarTankGame.jar">
+      <element id="module-output" name="WarTankGame" />
+      <element id="extracted-dir" path="$MAVEN_REPOSITORY$/com/formdev/flatlaf/3.6.2/flatlaf-3.6.2.jar" path-in-jar="/" />
+      <element id="extracted-dir" path="$MAVEN_REPOSITORY$/org/netbeans/external/AbsoluteLayout/RELEASE110/AbsoluteLayout-RELEASE110.jar" path-in-jar="/" />
+    </root>
+  </artifact>
+</component>

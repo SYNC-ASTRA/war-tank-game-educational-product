@@ -129,6 +129,12 @@ public class GameStartScreen extends javax.swing.JFrame {
 
     public static void main(String args[]) {
 
+        // Forzar aceleración OpenGL en Linux/Mac para evitar LAG
+        System.setProperty("sun.java2d.opengl", "true");
+
+        // Si tienes problemas de escala en monitores HiDPI en Linux
+        System.setProperty("sun.java2d.uiScale.enabled", "true");
+
         // 1. 🎨 ACTIVAR FLATLAF
         try {
             // Hace que el marco de la ventana sea oscuro también

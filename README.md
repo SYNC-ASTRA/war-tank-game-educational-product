@@ -73,8 +73,7 @@ En **SYNC-ASTRA** creemos que el conocimiento debe ser libre. Hemos liberado est
 
 Mantener y mejorar este recurso educativo requiere tiempo y esfuerzo. Si este proyecto te ha ayudado a entender mejor Java o los Patrones de Diseño, considera apoyarnos para seguir creando contenido libre.
 
-* ☕ **Invítanos un café en Ko-fi:** []
-* 💳 **Donación vía PayPal:** []
+* 💳 **Donación vía PayPal:** https://www.paypal.com/ncp/payment/ZX86AG8BEAWZG
 * ⭐ **¡Danos una estrella!:** Es gratis y nos ayuda a llegar a más estudiantes.
 
 ---

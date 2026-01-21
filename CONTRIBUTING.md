@@ -39,7 +39,7 @@ Para mantener el orden y la estabilidad de la rama principal, seguimos este fluj
 2.  **Crea una Rama:** Trabaja en una rama nueva (`git checkout -b feature/nueva-funcionalidad`). **Nunca trabajes directo en la rama main**.
 3.  **Commit:** Haz commits con mensajes claros y descriptivos.
 4.  **Pull Request (PR):**
-    * Sube tus cambios y abre un Pull Request hacia nuestra rama de desarrollo.
+    * Sube tus cambios y abre un Pull Request hacia nuestra rama de desarrollo (pr-social).
     * En la descripción del PR, explica qué cambios hiciste y qué valor educativo aportan.
 5.  **Revisión (Code Review):**
     * El equipo de **SYNC-ASTRA** revisará tu código. No te tomes a mal si pedimos cambios; es parte del proceso de asegurar la calidad educativa.

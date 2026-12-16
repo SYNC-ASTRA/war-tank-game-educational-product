@@ -1,106 +1,83 @@
-# 🛡️ WarTankGame
+# 🛡️ WarTankGame Educational 2.0
 
-> **Juego de estrategia Open Source impulsado por SYNC-ASTRA. Aprende, Juega y Contribuye.**
+> **Juego arcade táctico Open Source impulsado por SYNC-ASTRA para aprender Java 17+, Arquitectura Limpia y Patrones de Diseño.**
 
-![Java](https://img.shields.io/badge/Java-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
-![Design Patterns](https://img.shields.io/badge/Design_Patterns-Applied-blueviolet?style=for-the-badge)
+![Java](https://img.shields.io/badge/Java-17+-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Design Patterns](https://img.shields.io/badge/Design_Patterns-9_Applied-blueviolet?style=for-the-badge)
 ![Maven](https://img.shields.io/badge/Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
+![JUnit5](https://img.shields.io/badge/JUnit5-Tested-25A162?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)
 
 ---
 
-## 🎓 Sobre el Proyecto: Código para Aprender
+## 🎓 Sobre el Proyecto
 
-**WarTankGame** no es solo un videojuego; es una iniciativa educativa del equipo **SYNC-ASTRA** diseñada para motivar a estudiantes y desarrolladores que están dando sus primeros pasos en **Java** y el diseño de interfaces gráficas.
+**WarTankGame Educational** es un proyecto de código abierto diseñado para estudiantes y desarrolladores Junior que están entrando al mundo de **Java**, la **Programación Orientada a Objetos** y los **Patrones de Diseño**.
 
-Sabemos que aprender programación orientada a objetos puede ser difícil solo con teoría. Por eso, hemos creado este proyecto de **Código Libre** para que veas cómo se aplican los conceptos en el mundo real.
-
-**Nuestra Misión:** Demostrar que se pueden crear interfaces profesionales y arquitecturas limpias en Java, sirviendo de guía para quienes quieren dominar este lenguaje.
+El motor del juego (`core`, `domain`, `patterns`) está completamente desacoplado de la interfaz gráfica (`ui`), usa **Swing moderno + FlatLaf** (ventana única con `CardLayout`, sin archivos `.form` ni `AbsoluteLayout`) e incluye un **Inspector de Patrones en vivo (`F2`)** para ver qué patrón se ejecuta en cada acción.
 
 ---
 
-## 🏛️ Arquitectura Educativa (Patrones de Diseño)
+## 🏛️ Arquitectura y Patrones de Diseño
 
-Lo que hace único a este proyecto es su estructura interna. Hemos segmentado el código explícitamente por **Patrones de Diseño** para facilitar su estudio.
+Consulta la guía completa en **[PATTERNS_GUIDE.md](PATTERNS_GUIDE.md)**. El código fuente sigue nomenclatura estándar en **inglés** con documentación y comentarios educativos en **español**:
 
-Al explorar la carpeta `src/main/java/com/syncastra/Clases`, encontrarás ejemplos prácticos y aplicados de:
-
-* 📂 **Strategy:** Para manejar los diferentes comportamientos y algoritmos de movimiento.
-* 📂 **Factory Method:** Para la creación eficiente de unidades y objetos del juego.
-* 📂 **Singleton:** Para gestionar instancias únicas como el motor del juego.
-* 📂 **State:** Para controlar los estados del juego (Menú, Jugando, Pausa, Game Over).
-* 📂 **Bridge & Composite:** Para estructurar la complejidad de los componentes.
-
-¡Es el repositorio perfecto para estudiar Ingeniería de Software aplicada a videojuegos!
-
----
-
-## 🎮 Características del Juego
-
-Prepárate para la batalla en este arcade de estrategia táctica:
-
-* ⚔️ **Multijugador Local (PvP):** Desafía a un amigo en el mismo ordenador. Dos jugadores, un teclado, un solo ganador.
-* 🛠️ **Diseña tu Tanque:** Personalización completa antes de la batalla. Elige el color y estilo que definirá tu victoria.
-* 🧩 **Laberintos Dinámicos:** Múltiples mapas diseñados como laberintos estratégicos donde cubrirse es vital.
-* ⚡ **Sistema de Habilidades:** Recoge *power-ups* y habilidades especiales distribuidas por el mapa para obtener ventaja sobre tu rival.
-* 🎨 **UI Moderna:** Olvida el Java antiguo. Usamos **FlatLaf** para una experiencia visual limpia y profesional.
+* 📂 `com.syncastra.patterns.state` — **State:** Ciclo de vida del juego (`GameStateMachine`) y chasis del tanque (`DefaultBaseState` / `ArmoredBaseState`).
+* 📂 `com.syncastra.patterns.strategy` — **Strategy & Template Method:** Armas (`Default`, `Shotgun`, `Laser`, `Rocket`, `MineDispenser`), proyectiles, bots de IA (`EasyBotStrategy`, `HunterBotStrategy`) y modos de juego.
+* 📂 `com.syncastra.patterns.factory` — **Factory Method:** `WeightedSkillFactory`, `EnemyFactory` y `GameModeFactory`.
+* 📂 `com.syncastra.patterns.observer` — **Observer:** `GameEventBus`, `AudioEventObserver` y `PatternEventLog`.
+* 📂 `com.syncastra.patterns.composite` — **Composite:** `GameMap` compuesto por capa de laberinto optimizada O(1), muros destructibles y zonas capturables.
+* 📂 `com.syncastra.patterns.builder` — **Builder:** `TankBuilder` para ensamblar tanques humanos y bots.
+* 📂 `com.syncastra.patterns.command` — **Command:** `MoveCommand`, `RotateCommand`, `FireCommand` y controles remapeables (`InputBinding`).
+* 📂 `com.syncastra.assets` — **Flyweight + Singleton (Bill Pugh):** `AssetManager` con spritesheets animados, recoloreo pixel-art por luminancia/saturación y `SoundManager`.
 
 ---
 
-## 🛠️ Tecnologías
+## 🎮 Características y Modos de Juego
 
-* **Lenguaje:** Java 17+
-* **Gestión de Proyecto:** Apache Maven
-* **Interfaz Gráfica:** Java Swing + [FlatLaf](https://www.formdev.com/flatlaf/)
-* **IDE Recomendado:** IntelliJ IDEA
-
----
-
-## 🤝 Únete a SYNC-ASTRA: Contribuye
-
-En **SYNC-ASTRA** creemos que el conocimiento debe ser libre. Hemos liberado este código bajo la licencia **GPLv3** para asegurar que siempre pertenezca a la comunidad.
-
-**¿Eres estudiante o Junior?** Este es tu campo de entrenamiento.
-* Haz un *fork* y experimenta con los patrones de diseño.
-* Intenta agregar un nuevo patrón (¿quizás un *Observer*?).
-* Mejora los mapas o crea nuevos diseños de tanques.
-
-¡Tus contribuciones son bienvenidas! Ayúdanos a hacer de este el mejor ejemplo de aprendizaje en Java.
+* ⚔️ **PvP Clásico:** 2 jugadores locales al mejor de N rondas.
+* 🤖 **1P vs IA (PvE):** Duelo individual contra bots (*Patrulla* o *Cazador*).
+* 🌊 **Supervivencia (Oleadas):** Resiste oleadas crecientes de bots enemigos.
+* 👑 **Rey de la Colina (King of the Hill):** Captura y defiende la zona táctica central.
+* 💣 **5 Armas Pixel-Art:** Cañón Estándar, Escopeta, Láser, Cohete Teledirigido animado y **Minas de Proximidad**.
+* 🧱 **Muros Destructibles:** Abre nuevos caminos tácticos destruyendo barricadas.
+* 🔬 **Herramientas Educativas en Combate:** `ESC` (Pausa), `F1` (Hitboxes/Debug) y **`F2` (Inspector de Patrones en vivo)**.
 
 ---
 
-## 💜 Apoya el Crecimiento del Proyecto
+## ⚙️ Instalación, Pruebas y Ejecución
 
-Mantener y mejorar este recurso educativo requiere tiempo y esfuerzo. Si este proyecto te ha ayudado a entender mejor Java o los Patrones de Diseño, considera apoyarnos para seguir creando contenido libre.
+1. **Clona el repositorio:**
+   ```bash
+   git clone https://github.com/SYNC-ASTRA/war-tank-game-educational-product.git
+   cd war-tank-game-educational-product
+   ```
+2. **Ejecuta las pruebas unitarias y compila con Maven:**
+   ```bash
+   mvn clean test package
+   ```
+3. **Ejecuta el juego directamente con Maven:**
+   ```bash
+   mvn exec:java
+   ```
+   O ejecuta el JAR autocontenido generado en `target/`:
+   ```bash
+   java -jar target/WarTankGame-2.0.0-SNAPSHOT.jar
+   ```
+
+---
+
+## 🤝 Contribuye
+
+Lee nuestra [Guía de Contribución](CONTRIBUTING.md) y [PATTERNS_GUIDE.md](PATTERNS_GUIDE.md) para ideas de primeros Pull Requests.
+
+## 💜 Apoya el Proyecto
 
 * 💳 **Donación vía PayPal:** https://www.paypal.com/ncp/payment/ZX86AG8BEAWZG
-* ⭐ **¡Danos una estrella!:** Es gratis y nos ayuda a llegar a más estudiantes.
-
----
-
-## ⚙️ Instalación y Ejecución
-
-1.  **Clona el repositorio:**
-    ```bash
-    git clone https://github.com/SYNC-ASTRA/war-tank-game-educational-product.git
-    ```
-2.  **Compila con Maven:**
-    ```bash
-    mvn clean install
-    ```
-3.  **Ejecuta el juego:**
-    Busca el archivo `.jar` generado en la carpeta `target/` y ejecútalo.
+* ⭐ **¡Danos una estrella en GitHub!**
 
 ---
 
 ## 📄 Licencia
 
-Este proyecto se distribuye bajo la **GNU General Public License v3.0 (GPLv3)**.
-Esto garantiza que el proyecto permanecerá libre, abierto y educativo para siempre.
-
----
-
-<div align="center">
-  <sub>Desarrollado con ❤️ y código por el equipo 
-    <br><b>SYNC-ASTRA</b></sub>
-</div>
+Distribuido bajo licencia **GNU General Public License v3.0 (GPLv3)**.

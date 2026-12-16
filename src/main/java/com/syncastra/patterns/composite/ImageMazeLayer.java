@@ -84,28 +84,29 @@ public class ImageMazeLayer implements MapElement {
 
     @Override
     public boolean collidesWithCircle(double centerX, double centerY, double radius) {
-        if (collidesWithPoint(centerX, centerY)) {
+        // Escaneo exhaustivo dentro del círculo con paso de 2 px (los muros miden >= 6 px).
+        // Garantiza que ningún muro delgado quede entre puntos de muestreo al spawnear o moverse.
+        int minX = (int) Math.floor(centerX - radius);
+        int maxX = (int) Math.ceil(centerX + radius);
+        int minY = (int) Math.floor(centerY - radius);
+        int maxY = (int) Math.ceil(centerY + radius);
+        double rSquared = radius * radius;
+
+        if (minX < 0 || maxX >= width || minY < 0 || maxY >= height) {
             return true;
         }
-        // Revisar 12 puntos en el perímetro y 4 puntos intermedios en O(1) cada uno
-        int perimeterSamples = 12;
-        for (int i = 0; i < perimeterSamples; i++) {
-            double angle = (2.0 * Math.PI * i) / perimeterSamples;
-            double sx = centerX + Math.cos(angle) * radius;
-            double sy = centerY + Math.sin(angle) * radius;
-            if (collidesWithPoint(sx, sy)) {
-                return true;
+
+        for (int py = minY; py <= maxY; py += 2) {
+            double dy = py - centerY;
+            double dy2 = dy * dy;
+            for (int px = minX; px <= maxX; px += 2) {
+                double dx = px - centerX;
+                if (dx * dx + dy2 <= rSquared && wallGrid[py][px]) {
+                    return true;
+                }
             }
         }
-        double halfRadius = radius * 0.5;
-        for (int i = 0; i < 4; i++) {
-            double angle = (Math.PI / 2.0) * i;
-            if (collidesWithPoint(centerX + Math.cos(angle) * halfRadius,
-                    centerY + Math.sin(angle) * halfRadius)) {
-                return true;
-            }
-        }
-        return false;
+        return collidesWithPoint(centerX, centerY);
     }
 
     public int getWidth() {

@@ -44,18 +44,25 @@ public class GuidedRocket extends AbstractProjectile {
     protected void stepMovement(double deltaSeconds, GameMap map) {
         animation.update(deltaSeconds);
 
-        double nextX = x + vx * deltaSeconds;
-        double nextY = y + vy * deltaSeconds;
+        // Movimiento continuo por sub-pasos para evitar que el cohete atraviese muros delgados
+        double totalDist = Math.hypot(vx * deltaSeconds, vy * deltaSeconds);
+        int subSteps = Math.max(1, (int) Math.ceil(totalDist / 3.0));
+        double subDt = deltaSeconds / subSteps;
 
-        if (map.isWall(nextX, nextY)) {
-            if (map.damageDestructibleAt(nextX, nextY, damage)) {
-                wallDestroyedThisTick = true;
+        for (int i = 0; i < subSteps; i++) {
+            double nextX = x + vx * subDt;
+            double nextY = y + vy * subDt;
+
+            if (map.isWall(nextX, nextY)) {
+                if (map.damageDestructibleAt(nextX, nextY, damage)) {
+                    wallDestroyedThisTick = true;
+                }
+                expired = true;
+                return;
             }
-            expired = true;
-            return;
+            x = nextX;
+            y = nextY;
         }
-        x = nextX;
-        y = nextY;
     }
 
     @Override

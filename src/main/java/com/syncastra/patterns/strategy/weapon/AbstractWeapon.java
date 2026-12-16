@@ -2,6 +2,7 @@ package com.syncastra.patterns.strategy.weapon;
 
 import com.syncastra.assets.AssetManager;
 import com.syncastra.domain.Tank;
+import com.syncastra.patterns.composite.GameMap;
 import com.syncastra.patterns.observer.GameEvent;
 import com.syncastra.patterns.observer.GameEventBus;
 import com.syncastra.patterns.observer.GameEventType;
@@ -9,6 +10,7 @@ import com.syncastra.patterns.strategy.projectile.Projectile;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -54,7 +56,7 @@ public abstract class AbstractWeapon implements WeaponStrategy {
     }
 
     @Override
-    public final List<Projectile> fire(Tank owner, List<Projectile> activeProjectiles, GameEventBus eventBus) {
+    public final List<Projectile> fire(Tank owner, GameMap map, List<Projectile> activeProjectiles, GameEventBus eventBus) {
         ownActiveProjectiles.removeIf(Projectile::isExpired);
         if (cooldownRemaining > 0.0 || ownActiveProjectiles.size() >= maxActiveProjectiles) {
             if (ownActiveProjectiles.size() >= maxActiveProjectiles && cooldownRemaining <= 0.0 && eventBus != null) {
@@ -70,7 +72,7 @@ public abstract class AbstractWeapon implements WeaponStrategy {
             return Collections.emptyList();
         }
 
-        List<Projectile> spawned = createProjectiles(owner);
+        List<Projectile> spawned = createProjectiles(owner, map);
         if (!spawned.isEmpty()) {
             ownActiveProjectiles.addAll(spawned);
             cooldownRemaining = cooldownSeconds;
@@ -93,9 +95,41 @@ public abstract class AbstractWeapon implements WeaponStrategy {
     }
 
     /**
+     * Calcula el punto seguro de aparición del proyectil trazando un rayo desde el centro del tanque.
+     * Si el tanque está pegado a un muro, detiene la aparición justo antes de la pared para impedir
+     * que la bala aparezca al otro lado del muro.
+     */
+    protected Point2D.Double computeSafeMuzzlePoint(Tank owner, double shootAngle, double desiredOffset, GameMap map) {
+        double dir = Math.signum(desiredOffset);
+        double maxDist = Math.abs(desiredOffset);
+        if (map == null || maxDist < 1.0) {
+            return new Point2D.Double(
+                    owner.getX() + Math.cos(shootAngle) * desiredOffset,
+                    owner.getY() + Math.sin(shootAngle) * desiredOffset
+            );
+        }
+
+        double safeDist = 0.0;
+        for (double d = 2.0; d <= maxDist; d += 2.0) {
+            double testX = owner.getX() + Math.cos(shootAngle) * (d * dir);
+            double testY = owner.getY() + Math.sin(shootAngle) * (d * dir);
+            if (map.isWall(testX, testY)) {
+                // Retroceder 3 px para quedar firmemente en el lado visible del muro
+                safeDist = Math.max(0.0, d - 3.0);
+                break;
+            }
+            safeDist = d;
+        }
+        return new Point2D.Double(
+                owner.getX() + Math.cos(shootAngle) * (safeDist * dir),
+                owner.getY() + Math.sin(shootAngle) * (safeDist * dir)
+        );
+    }
+
+    /**
      * Método fábrica interno que cada arma concreta implementa para instanciar sus proyectiles.
      */
-    protected abstract List<Projectile> createProjectiles(Tank owner);
+    protected abstract List<Projectile> createProjectiles(Tank owner, GameMap map);
 
     /**
      * Devuelve el sprite actual de la torreta recoloreado.

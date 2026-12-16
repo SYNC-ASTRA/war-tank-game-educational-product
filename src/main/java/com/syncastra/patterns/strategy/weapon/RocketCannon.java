@@ -3,10 +3,12 @@ package com.syncastra.patterns.strategy.weapon;
 import com.syncastra.assets.AssetManager;
 import com.syncastra.assets.SpriteSheet;
 import com.syncastra.domain.Tank;
+import com.syncastra.patterns.composite.GameMap;
 import com.syncastra.patterns.strategy.projectile.GuidedRocket;
 import com.syncastra.patterns.strategy.projectile.Projectile;
 
 import java.awt.Color;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
@@ -26,11 +28,9 @@ public class RocketCannon extends AbstractWeapon {
     }
 
     @Override
-    protected List<Projectile> createProjectiles(Tank owner) {
-        double muzzleOffset = 36.0;
-        double bx = owner.getX() + Math.cos(owner.getAngle()) * muzzleOffset;
-        double by = owner.getY() + Math.sin(owner.getAngle()) * muzzleOffset;
-        return List.of(new GuidedRocket(bx, by, owner.getAngle(), owner));
+    protected List<Projectile> createProjectiles(Tank owner, GameMap map) {
+        Point2D.Double muzzle = computeSafeMuzzlePoint(owner, owner.getAngle(), 32.0, map);
+        return List.of(new GuidedRocket(muzzle.x, muzzle.y, owner.getAngle(), owner));
     }
 
     @Override

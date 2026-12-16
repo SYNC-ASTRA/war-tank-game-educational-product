@@ -129,11 +129,20 @@ public class GameMap {
         }
 
         // Segundo intento relajando la distancia mínima entre jugadores
-        for (int attempt = 0; attempt < 300; attempt++) {
+        for (int attempt = 0; attempt < 500; attempt++) {
             int px = margin + random.nextInt(usableW);
             int py = margin + random.nextInt(usableH);
             if (!collidesWithCircle(px, py, clearanceRadius)) {
                 return new Point(px, py);
+            }
+        }
+
+        // Respaldo determinista: búsqueda en grilla para garantizar NUNCA spawnear sobre un muro
+        for (int py = margin; py < getHeight() - margin; py += 16) {
+            for (int px = margin; px < getWidth() - margin; px += 16) {
+                if (!collidesWithCircle(px, py, clearanceRadius)) {
+                    return new Point(px, py);
+                }
             }
         }
         return new Point(getWidth() / 2, getHeight() / 2);

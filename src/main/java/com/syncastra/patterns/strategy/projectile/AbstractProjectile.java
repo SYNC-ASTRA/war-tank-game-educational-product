@@ -75,31 +75,39 @@ public abstract class AbstractProjectile implements Projectile {
     }
 
     /**
-     * Movimiento por defecto con rebote elástico en muros del laberinto.
-     * Las subclases (como cohetes o minas) pueden sobrescribir este paso.
+     * Movimiento continuo por sub-pasos (max 3 px por paso) con rebote elástico en muros.
+     * Evita que proyectiles rápidos (como el Láser) atraviesen muros delgados de 6 px.
      */
     protected void stepMovement(double deltaSeconds, GameMap map) {
-        double nextX = x + vx * deltaSeconds;
-        double nextY = y + vy * deltaSeconds;
+        double totalDx = vx * deltaSeconds;
+        double totalDy = vy * deltaSeconds;
+        double totalDist = Math.hypot(totalDx, totalDy);
+        int subSteps = Math.max(1, (int) Math.ceil(totalDist / 3.0));
+        double subDt = deltaSeconds / subSteps;
 
-        if (map.isWall(nextX, y)) {
-            if (map.damageDestructibleAt(nextX, y, damage)) {
-                wallDestroyedThisTick = true;
-            }
-            vx = -vx;
-            angle = Math.atan2(vy, vx);
-        } else {
-            x = nextX;
-        }
+        for (int i = 0; i < subSteps; i++) {
+            double nextX = x + vx * subDt;
+            double nextY = y + vy * subDt;
 
-        if (map.isWall(x, nextY)) {
-            if (map.damageDestructibleAt(x, nextY, damage)) {
-                wallDestroyedThisTick = true;
+            if (map.isWall(nextX, y)) {
+                if (map.damageDestructibleAt(nextX, y, damage)) {
+                    wallDestroyedThisTick = true;
+                }
+                vx = -vx;
+                angle = Math.atan2(vy, vx);
+            } else {
+                x = nextX;
             }
-            vy = -vy;
-            angle = Math.atan2(vy, vx);
-        } else {
-            y = nextY;
+
+            if (map.isWall(x, nextY)) {
+                if (map.damageDestructibleAt(x, nextY, damage)) {
+                    wallDestroyedThisTick = true;
+                }
+                vy = -vy;
+                angle = Math.atan2(vy, vx);
+            } else {
+                y = nextY;
+            }
         }
     }
 

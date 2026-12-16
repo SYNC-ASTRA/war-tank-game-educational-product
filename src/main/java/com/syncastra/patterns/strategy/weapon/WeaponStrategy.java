@@ -1,6 +1,7 @@
 package com.syncastra.patterns.strategy.weapon;
 
 import com.syncastra.domain.Tank;
+import com.syncastra.patterns.composite.GameMap;
 import com.syncastra.patterns.observer.GameEventBus;
 import com.syncastra.patterns.strategy.projectile.Projectile;
 
@@ -35,14 +36,15 @@ public interface WeaponStrategy {
     void update(double deltaSeconds);
 
     /**
-     * Intenta disparar o desplegar proyectiles si el enfriamiento y el límite activo lo permiten.
+     * Intenta disparar o desplegar proyectiles validando que la boca del cañón no atraviese muros.
      *
      * @param owner             Tanque que dispara.
-     * @param activeProjectiles Lista de proyectiles activos del dueño (para validar límites).
+     * @param map               Mapa actual para evitar spawn de balas al otro lado de un muro (puede ser {@code null}).
+     * @param activeProjectiles Lista de proyectiles activos del dueño.
      * @param eventBus          Bus de eventos para notificar disparos/recargas vía Observer.
      * @return Lista de nuevos proyectiles generados (vacía si no pudo disparar).
      */
-    List<Projectile> fire(Tank owner, List<Projectile> activeProjectiles, GameEventBus eventBus);
+    List<Projectile> fire(Tank owner, GameMap map, List<Projectile> activeProjectiles, GameEventBus eventBus);
 
     /**
      * Dibuja el cañón sobre el tanque (el contexto ya está trasladado al centro y rotado al ángulo del tanque).

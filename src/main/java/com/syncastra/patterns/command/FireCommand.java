@@ -13,7 +13,7 @@ public class FireCommand implements TankCommand {
 
     @Override
     public void execute(Tank tank, double deltaSeconds, GameMap map, List<Tank> allTanks, List<Projectile> worldProjectiles) {
-        List<Projectile> fired = tank.fire();
+        List<Projectile> fired = tank.fire(map);
         if (!fired.isEmpty() && worldProjectiles != null) {
             worldProjectiles.addAll(fired);
         }

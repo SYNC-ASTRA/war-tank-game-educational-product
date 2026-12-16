@@ -133,10 +133,17 @@ public class Tank {
      * @return Lista de proyectiles creados (vacía si está en cooldown o límite máximo).
      */
     public List<Projectile> fire() {
+        return fire(null);
+    }
+
+    /**
+     * Ejecuta un disparo validando la boca del cañón contra los muros del mapa actual.
+     */
+    public List<Projectile> fire(GameMap map) {
         if (!alive || weaponStrategy == null) {
             return List.of();
         }
-        List<Projectile> spawned = weaponStrategy.fire(this, activeProjectiles, eventBus);
+        List<Projectile> spawned = weaponStrategy.fire(this, map, activeProjectiles, eventBus);
         if (!spawned.isEmpty()) {
             activeProjectiles.addAll(spawned);
         }

@@ -3,10 +3,12 @@ package com.syncastra.patterns.strategy.weapon;
 import com.syncastra.assets.AssetManager;
 import com.syncastra.assets.SpriteSheet;
 import com.syncastra.domain.Tank;
+import com.syncastra.patterns.composite.GameMap;
 import com.syncastra.patterns.strategy.projectile.Projectile;
 import com.syncastra.patterns.strategy.projectile.ProximityMine;
 
 import java.awt.Color;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
@@ -31,12 +33,10 @@ public class MineDispenser extends AbstractWeapon {
     }
 
     @Override
-    protected List<Projectile> createProjectiles(Tank owner) {
-        // Desplegar la mina ligeramente detrás del tanque para mayor comodidad táctica
-        double dropOffset = -20.0;
-        double mx = owner.getX() + Math.cos(owner.getAngle()) * dropOffset;
-        double my = owner.getY() + Math.sin(owner.getAngle()) * dropOffset;
-        return List.of(new ProximityMine(mx, my, owner));
+    protected List<Projectile> createProjectiles(Tank owner, GameMap map) {
+        // Desplegar la mina ligeramente detrás del tanque validando no atravesar muros traseros
+        Point2D.Double dropPos = computeSafeMuzzlePoint(owner, owner.getAngle(), -20.0, map);
+        return List.of(new ProximityMine(dropPos.x, dropPos.y, owner));
     }
 
     @Override

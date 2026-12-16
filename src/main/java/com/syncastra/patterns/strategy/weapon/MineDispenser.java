@@ -48,4 +48,9 @@ public class MineDispenser extends AbstractWeapon {
         int frameIndex = ((int) (blinkTimer * 2.5)) % sheet.getFrameCount();
         return sheet.getFrame(frameIndex);
     }
+
+    @Override
+    protected double getPivotOffsetRatio() {
+        return AssetManager.getCannonPivotOffsetRatio(AssetManager.SHEET_CANNON_MINE);
+    }
 }

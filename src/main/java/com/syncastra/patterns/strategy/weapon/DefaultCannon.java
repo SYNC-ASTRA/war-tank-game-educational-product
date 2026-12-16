@@ -30,4 +30,9 @@ public class DefaultCannon extends AbstractWeapon {
     protected BufferedImage getCurrentSprite(Color cannonColor, boolean hasActiveProjectiles) {
         return getStaticTintedSprite(AssetManager.CANNON_DEFAULT, cannonColor);
     }
+
+    @Override
+    protected double getPivotOffsetRatio() {
+        return AssetManager.getCannonPivotOffsetRatio(AssetManager.CANNON_DEFAULT);
+    }
 }

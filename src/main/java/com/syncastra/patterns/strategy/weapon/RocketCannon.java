@@ -44,6 +44,11 @@ public class RocketCannon extends AbstractWeapon {
     }
 
     @Override
+    protected double getPivotOffsetRatio() {
+        return AssetManager.getCannonPivotOffsetRatio(AssetManager.SHEET_CANNON_ROCKET);
+    }
+
+    @Override
     public void steerActiveProjectiles(double angleDelta, List<Projectile> activeProjectiles) {
         for (Projectile projectile : activeProjectiles) {
             if (projectile instanceof GuidedRocket rocket) {

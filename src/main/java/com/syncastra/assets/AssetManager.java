@@ -176,6 +176,27 @@ public final class AssetManager {
     }
 
     /**
+     * Devuelve el desplazamiento horizontal normalizado necesario para alinear el centro circular
+     * de cada torreta con el centro exacto de la base del tanque (medido sobre los assets 128x128).
+     *
+     * @param assetKey Clave del sprite o spritesheet del cañón.
+     * @return Fracción del tamaño de renderizado a desplazar hacia adelante.
+     */
+    public static double getCannonPivotOffsetRatio(String assetKey) {
+        if (assetKey == null) {
+            return 0.0;
+        }
+        return switch (assetKey) {
+            case CANNON_DEFAULT -> 0.200;
+            case CANNON_SHOTGUN -> 0.160;
+            case CANNON_LASER -> 0.230;
+            case SHEET_CANNON_ROCKET -> 0.265;
+            case SHEET_CANNON_MINE -> 0.0;
+            default -> 0.15;
+        };
+    }
+
+    /**
      * Carga y cachea uno de los mapas de laberinto disponibles (1 a {@link #TOTAL_MAPS}).
      *
      * @param mapNumber Número de mapa (1..12).

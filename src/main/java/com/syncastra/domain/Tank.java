@@ -28,7 +28,7 @@ import java.util.List;
  */
 public class Tank {
 
-    public static final int RENDER_SIZE = 54;
+    public static final int RENDER_SIZE = 58;
     public static final double COLLISION_RADIUS = 20.0;
 
     private final int playerId;

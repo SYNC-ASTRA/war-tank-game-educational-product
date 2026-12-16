@@ -36,4 +36,9 @@ public class ShotgunCannon extends AbstractWeapon {
     protected BufferedImage getCurrentSprite(Color cannonColor, boolean hasActiveProjectiles) {
         return getStaticTintedSprite(AssetManager.CANNON_SHOTGUN, cannonColor);
     }
+
+    @Override
+    protected double getPivotOffsetRatio() {
+        return AssetManager.getCannonPivotOffsetRatio(AssetManager.CANNON_SHOTGUN);
+    }
 }

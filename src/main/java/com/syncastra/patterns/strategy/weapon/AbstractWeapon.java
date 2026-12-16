@@ -136,14 +136,18 @@ public abstract class AbstractWeapon implements WeaponStrategy {
      */
     protected abstract BufferedImage getCurrentSprite(Color cannonColor, boolean hasActiveProjectiles);
 
+    /**
+     * Devuelve el desplazamiento horizontal proporcional para centrar el círculo de la torreta sobre la base.
+     */
+    protected abstract double getPivotOffsetRatio();
+
     @Override
     public void render(Graphics2D g2d, Color cannonColor, int renderSize, boolean hasActiveProjectiles) {
         BufferedImage sprite = getCurrentSprite(cannonColor, hasActiveProjectiles);
         if (sprite == null) {
             return;
         }
-        // Los nuevos sprites pixel-art de cañón están centrados en su pivote de 128x128 (desplazamiento ligero hacia el frente)
-        int offsetX = Math.round(renderSize * 0.08f);
+        int offsetX = (int) Math.round(renderSize * getPivotOffsetRatio());
         g2d.drawImage(sprite, -renderSize / 2 + offsetX, -renderSize / 2, renderSize, renderSize, null);
     }
 

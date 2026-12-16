@@ -67,15 +67,17 @@ public class TankPreviewCanvas extends JPanel {
             g2d.drawLine(0, y, getWidth(), y);
         }
 
-        // Renderizado nítido para pixel-art
-        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        // Suavizado bicúbico + antialiasing para conservar todos los detalles al escalar sprites 128x128
+        g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 
         AssetManager assets = AssetManager.getInstance();
         String baseKey = armoredPreview ? AssetManager.BASE_ARMORED : AssetManager.BASE_DEFAULT;
         BufferedImage baseImg = assets.getTintedSprite(baseKey, baseColor);
         BufferedImage cannonImg = resolveCannonSprite(assets);
 
-        int drawSize = Math.min(getWidth(), getHeight()) - 28;
+        int drawSize = Math.min(getWidth(), getHeight()) - 38;
         int cx = getWidth() / 2;
         int cy = getHeight() / 2;
 
@@ -86,7 +88,7 @@ public class TankPreviewCanvas extends JPanel {
             g2d.drawImage(baseImg, -drawSize / 2, -drawSize / 2, drawSize, drawSize, null);
         }
         if (cannonImg != null) {
-            int offsetX = Math.round(drawSize * 0.08f);
+            int offsetX = (int) Math.round(drawSize * AssetManager.getCannonPivotOffsetRatio(weaponAssetKey));
             g2d.drawImage(cannonImg, -drawSize / 2 + offsetX, -drawSize / 2, drawSize, drawSize, null);
         }
 

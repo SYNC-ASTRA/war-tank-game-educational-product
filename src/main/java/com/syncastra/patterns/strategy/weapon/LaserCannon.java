@@ -30,4 +30,9 @@ public class LaserCannon extends AbstractWeapon {
     protected BufferedImage getCurrentSprite(Color cannonColor, boolean hasActiveProjectiles) {
         return getStaticTintedSprite(AssetManager.CANNON_LASER, cannonColor);
     }
+
+    @Override
+    protected double getPivotOffsetRatio() {
+        return AssetManager.getCannonPivotOffsetRatio(AssetManager.CANNON_LASER);
+    }
 }

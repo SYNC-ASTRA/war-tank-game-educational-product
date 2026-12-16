@@ -39,8 +39,8 @@ public class RocketCannon extends AbstractWeapon {
         if (sheet == null || sheet.getFrameCount() == 0) {
             return null;
         }
-        // Frame 1 (vacío) si el cohete está en vuelo; Frame 0 (cargado) si está listo
-        return hasActiveProjectiles ? sheet.getFrame(1) : sheet.getFrame(0);
+        // Frame 1 (vacío) si el cohete de este lanzador está en vuelo; Frame 0 (cargado) si está listo
+        return hasOwnActiveProjectiles() ? sheet.getFrame(1) : sheet.getFrame(0);
     }
 
     @Override

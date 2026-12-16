@@ -10,6 +10,7 @@ import com.syncastra.patterns.strategy.projectile.Projectile;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -24,6 +25,8 @@ public abstract class AbstractWeapon implements WeaponStrategy {
     protected final double cooldownSeconds;
     protected final int maxActiveProjectiles;
     protected double cooldownRemaining = 0.0;
+    // Proyectiles propios de esta instancia de arma (permite cambiar de arma sin quedar bloqueado por minas/balas previas)
+    private final List<Projectile> ownActiveProjectiles = new ArrayList<>();
 
     protected AbstractWeapon(String weaponCode, String displayName, double cooldownSeconds, int maxActiveProjectiles) {
         this.weaponCode = weaponCode;
@@ -44,6 +47,7 @@ public abstract class AbstractWeapon implements WeaponStrategy {
 
     @Override
     public void update(double deltaSeconds) {
+        ownActiveProjectiles.removeIf(Projectile::isExpired);
         if (cooldownRemaining > 0.0) {
             cooldownRemaining = Math.max(0.0, cooldownRemaining - deltaSeconds);
         }
@@ -51,8 +55,9 @@ public abstract class AbstractWeapon implements WeaponStrategy {
 
     @Override
     public final List<Projectile> fire(Tank owner, List<Projectile> activeProjectiles, GameEventBus eventBus) {
-        if (cooldownRemaining > 0.0 || activeProjectiles.size() >= maxActiveProjectiles) {
-            if (activeProjectiles.size() >= maxActiveProjectiles && cooldownRemaining <= 0.0 && eventBus != null) {
+        ownActiveProjectiles.removeIf(Projectile::isExpired);
+        if (cooldownRemaining > 0.0 || ownActiveProjectiles.size() >= maxActiveProjectiles) {
+            if (ownActiveProjectiles.size() >= maxActiveProjectiles && cooldownRemaining <= 0.0 && eventBus != null) {
                 cooldownRemaining = 0.25;
                 eventBus.publish(GameEvent.of(
                         GameEventType.WEAPON_RECHARGE_DENIED,
@@ -67,6 +72,7 @@ public abstract class AbstractWeapon implements WeaponStrategy {
 
         List<Projectile> spawned = createProjectiles(owner);
         if (!spawned.isEmpty()) {
+            ownActiveProjectiles.addAll(spawned);
             cooldownRemaining = cooldownSeconds;
             if (eventBus != null) {
                 eventBus.publish(GameEvent.of(
@@ -79,6 +85,11 @@ public abstract class AbstractWeapon implements WeaponStrategy {
             }
         }
         return spawned;
+    }
+
+    protected boolean hasOwnActiveProjectiles() {
+        ownActiveProjectiles.removeIf(Projectile::isExpired);
+        return !ownActiveProjectiles.isEmpty();
     }
 
     /**

@@ -1,19 +1,28 @@
 package com.syncastra.assets;
 
+import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.FloatControl;
+import java.io.ByteArrayOutputStream;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Controlador centralizado de música y efectos de sonido (SFX).
+ * Controlador centralizado de música y efectos de sonido (SFX) con <b>polifonía real</b>.
  *
- * <p><b>Patrón aplicado: Singleton (Bill Pugh Holder)</b> para administrar el acceso único al
- * hardware de audio. Incluye control seguro de ganancia en decibelios (evitando excepciones en
- * Linux/ALSA), ajuste de volumen separado para música y efectos, y silenciado instantáneo.
+ * <p><b>Patrones aplicados:</b>
+ * <ul>
+ *   <li><b>Singleton (Bill Pugh Holder):</b> Acceso único y thread-safe al subsistema de audio.</li>
+ *   <li><b>Object Pool:</b> Cada efecto de sonido mantiene un pool de múltiples {@link Clip}
+ *       pre-cargados en memoria para que disparos consecutivos del mismo tanque o disparos simultáneos
+ *       de ambos jugadores se reproduzcan de forma independiente sin cortarse entre sí.</li>
+ * </ul>
  */
 public final class SoundManager {
 
@@ -30,11 +39,14 @@ public final class SoundManager {
     public static final String SFX_SKILL_ARMOR = "sfx_skill_armor";
     public static final String SFX_SKILL_WEAPON = "sfx_skill_weapon";
 
-    private final Map<String, Clip> clips = new ConcurrentHashMap<>();
+    private static final int DEFAULT_SFX_POOL_SIZE = 5;
+
+    private final Map<String, Clip> musicClips = new ConcurrentHashMap<>();
+    private final Map<String, ClipPool> sfxPools = new ConcurrentHashMap<>();
     private final Map<String, Float> baseMultipliers = new ConcurrentHashMap<>();
 
     private float musicVolume = 0.6f;
-    private float sfxVolume = 0.75f;
+    private float sfxVolume = 0.78f;
     private boolean muted = false;
     private Clip activeMusic;
 
@@ -48,49 +60,84 @@ public final class SoundManager {
 
     /**
      * Devuelve la instancia única de {@link SoundManager}.
-     *
-     * @return Instancia global del controlador de audio.
      */
     public static SoundManager getInstance() {
         return Holder.INSTANCE;
     }
 
     private void preloadSounds() {
-        loadClip(MUSIC_MENU, "/assets/sounds/music_menu.wav", 0.7f, true);
-        loadClip(MUSIC_VICTORY, "/assets/sounds/music_victory.wav", 0.75f, true);
+        loadMusicClip(MUSIC_MENU, "/assets/sounds/music_menu.wav", 0.7f);
+        loadMusicClip(MUSIC_VICTORY, "/assets/sounds/music_victory.wav", 0.75f);
 
-        loadClip(SFX_TANK_MOVE, "/assets/sounds/sfx_tank_move.wav", 0.15f, false);
-        loadClip(SFX_SHOT_DEFAULT, "/assets/sounds/sfx_shot_default.wav", 0.85f, false);
-        loadClip(SFX_SHOT_SHOTGUN, "/assets/sounds/sfx_shot_shotgun.wav", 0.85f, false);
-        loadClip(SFX_SHOT_LASER, "/assets/sounds/sfx_shot_laser.wav", 1.0f, false);
-        loadClip(SFX_SHOT_ROCKET, "/assets/sounds/sfx_shot_rocket.wav", 0.9f, false);
-        loadClip(SFX_SHOT_RECHARGE, "/assets/sounds/sfx_shot_recharge.wav", 0.65f, false);
-        loadClip(SFX_EXPLOSION, "/assets/sounds/sfx_explosion.wav", 1.0f, false);
-        loadClip(SFX_DAMAGE, "/assets/sounds/sfx_damage.wav", 0.95f, false);
-        loadClip(SFX_SKILL_ARMOR, "/assets/sounds/sfx_skill_armor.wav", 0.95f, false);
-        loadClip(SFX_SKILL_WEAPON, "/assets/sounds/sfx_skill_weapon.wav", 0.9f, false);
+        // Pools polifónicos para efectos concurrentes e independientes entre ambos jugadores
+        loadSfxPool(SFX_TANK_MOVE, "/assets/sounds/sfx_tank_move.wav", 0.15f, 2);
+        loadSfxPool(SFX_SHOT_DEFAULT, "/assets/sounds/sfx_shot_default.wav", 0.85f, 6);
+        loadSfxPool(SFX_SHOT_SHOTGUN, "/assets/sounds/sfx_shot_shotgun.wav", 0.85f, 4);
+        loadSfxPool(SFX_SHOT_LASER, "/assets/sounds/sfx_shot_laser.wav", 0.95f, 8);
+        loadSfxPool(SFX_SHOT_ROCKET, "/assets/sounds/sfx_shot_rocket.wav", 0.90f, 4);
+        loadSfxPool(SFX_SHOT_RECHARGE, "/assets/sounds/sfx_shot_recharge.wav", 0.95f, 4);
+        loadSfxPool(SFX_EXPLOSION, "/assets/sounds/sfx_explosion.wav", 1.0f, 5);
+        loadSfxPool(SFX_DAMAGE, "/assets/sounds/sfx_damage.wav", 0.95f, 5);
+        loadSfxPool(SFX_SKILL_ARMOR, "/assets/sounds/sfx_skill_armor.wav", 0.95f, 3);
+        loadSfxPool(SFX_SKILL_WEAPON, "/assets/sounds/sfx_skill_weapon.wav", 0.90f, 3);
     }
 
-    private void loadClip(String key, String path, float multiplier, boolean isMusic) {
+    private void loadMusicClip(String key, String path, float multiplier) {
         URL url = getClass().getResource(path);
         if (url == null) {
-            System.err.println("[SoundManager] Archivo de sonido no encontrado: " + path);
+            System.err.println("[SoundManager] Música no encontrada: " + path);
             return;
         }
         try (AudioInputStream stream = AudioSystem.getAudioInputStream(url)) {
             Clip clip = AudioSystem.getClip();
             clip.open(stream);
-            clips.put(key, clip);
+            musicClips.put(key, clip);
             baseMultipliers.put(key, multiplier);
-            applyGain(clip, (isMusic ? musicVolume : sfxVolume) * multiplier);
+            applyGain(clip, musicVolume * multiplier);
         } catch (Exception e) {
-            // En entornos sin dispositivo de audio (ej. CI/tests headless), degradar sin romper el juego
-            System.err.println("[SoundManager] Audio no disponible para " + key + ": " + e.getMessage());
+            System.err.println("[SoundManager] Audio musical no disponible para " + key + ": " + e.getMessage());
         }
     }
 
+    private void loadSfxPool(String key, String path, float multiplier, int poolSize) {
+        URL url = getClass().getResource(path);
+        if (url == null) {
+            System.err.println("[SoundManager] SFX no encontrado: " + path);
+            return;
+        }
+        try (AudioInputStream stream = AudioSystem.getAudioInputStream(url)) {
+            AudioFormat format = stream.getFormat();
+            byte[] pcmBytes = readAllBytes(stream);
+
+            int safeSize = Math.max(1, poolSize > 0 ? poolSize : DEFAULT_SFX_POOL_SIZE);
+            List<Clip> poolClips = new ArrayList<>(safeSize);
+            for (int i = 0; i < safeSize; i++) {
+                Clip clip = AudioSystem.getClip();
+                clip.open(format, pcmBytes, 0, pcmBytes.length);
+                applyGain(clip, sfxVolume * multiplier);
+                poolClips.add(clip);
+            }
+            sfxPools.put(key, new ClipPool(poolClips));
+            baseMultipliers.put(key, multiplier);
+        } catch (Exception e) {
+            // En entornos headless/CI sin tarjeta de sonido, degradar sin romper ejecución
+            System.err.println("[SoundManager] Pool SFX no disponible para " + key + ": " + e.getMessage());
+        }
+    }
+
+    private byte[] readAllBytes(AudioInputStream stream) throws Exception {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        byte[] chunk = new byte[4096];
+        int read;
+        while ((read = stream.read(chunk)) != -1) {
+            buffer.write(chunk, 0, read);
+        }
+        return buffer.toByteArray();
+    }
+
     /**
-     * Reproduce un efecto de sonido desde el inicio.
+     * Reproduce un efecto de sonido tomando un {@link Clip} libre del pool para permitir
+     * superposición natural sin cortar disparos previos ni el audio del otro jugador.
      *
      * @param key Clave del efecto de sonido.
      */
@@ -98,7 +145,11 @@ public final class SoundManager {
         if (muted) {
             return;
         }
-        Clip clip = clips.get(key);
+        ClipPool pool = sfxPools.get(key);
+        if (pool == null) {
+            return;
+        }
+        Clip clip = pool.acquire();
         if (clip == null) {
             return;
         }
@@ -109,17 +160,15 @@ public final class SoundManager {
             clip.setFramePosition(0);
             clip.start();
         } catch (Exception ignored) {
-            // Proteger el game loop frente a errores de hardware de audio
+            // Proteger el game loop frente a errores puntuales del mezclador de audio
         }
     }
 
     /**
      * Inicia en bucle una pista musical, deteniendo la pista anterior si era distinta.
-     *
-     * @param musicKey Clave de la música ({@link #MUSIC_MENU} o {@link #MUSIC_VICTORY}).
      */
     public void playMusic(String musicKey) {
-        Clip target = clips.get(musicKey);
+        Clip target = musicClips.get(musicKey);
         if (target == null) {
             return;
         }
@@ -133,45 +182,30 @@ public final class SoundManager {
         }
     }
 
-    /**
-     * Detiene cualquier música de fondo activa.
-     */
     public void stopMusic() {
         if (activeMusic != null && activeMusic.isRunning()) {
             activeMusic.stop();
         }
     }
 
-    /**
-     * Ajusta el volumen global de la música (0.0 a 1.0).
-     *
-     * @param volume Volumen normalizado entre 0.0 y 1.0.
-     */
     public void setMusicVolume(float volume) {
         this.musicVolume = clamp01(volume);
-        refreshClipGain(MUSIC_MENU, true);
-        refreshClipGain(MUSIC_VICTORY, true);
+        for (Map.Entry<String, Clip> entry : musicClips.entrySet()) {
+            float mult = baseMultipliers.getOrDefault(entry.getKey(), 1.0f);
+            applyGain(entry.getValue(), musicVolume * mult);
+        }
     }
 
-    /**
-     * Ajusta el volumen global de efectos de sonido (0.0 a 1.0).
-     *
-     * @param volume Volumen normalizado entre 0.0 y 1.0.
-     */
     public void setSfxVolume(float volume) {
         this.sfxVolume = clamp01(volume);
-        for (String key : clips.keySet()) {
-            if (!MUSIC_MENU.equals(key) && !MUSIC_VICTORY.equals(key)) {
-                refreshClipGain(key, false);
+        for (Map.Entry<String, ClipPool> entry : sfxPools.entrySet()) {
+            float mult = baseMultipliers.getOrDefault(entry.getKey(), 1.0f);
+            for (Clip clip : entry.getValue().clips) {
+                applyGain(clip, sfxVolume * mult);
             }
         }
     }
 
-    /**
-     * Activa o desactiva el silencio global.
-     *
-     * @param muted {@code true} para silenciar todo el audio.
-     */
     public void setMuted(boolean muted) {
         this.muted = muted;
         if (muted) {
@@ -181,31 +215,20 @@ public final class SoundManager {
         }
     }
 
-    public float getMusicVolume() {
-        return musicVolume;
-    }
-
-    public float getSfxVolume() {
-        return sfxVolume;
-    }
-
-    public boolean isMuted() {
-        return muted;
-    }
-
-    private void refreshClipGain(String key, boolean isMusic) {
-        Clip clip = clips.get(key);
-        if (clip != null) {
-            float mult = baseMultipliers.getOrDefault(key, 1.0f);
-            applyGain(clip, (isMusic ? musicVolume : sfxVolume) * mult);
-        }
-    }
+    public float getMusicVolume() { return musicVolume; }
+    public float getSfxVolume() { return sfxVolume; }
+    public boolean isMuted() { return muted; }
 
     /**
-     * Convierte un factor lineal [0..1] a decibelios respetando los límites reales del mezclador del SO.
+     * Devuelve el tamaño del pool polifónico cargado para un SFX (útil en pruebas unitarias).
      */
+    public int getPoolSize(String key) {
+        ClipPool pool = sfxPools.get(key);
+        return pool != null ? pool.clips.size() : 0;
+    }
+
     private void applyGain(Clip clip, float linearVolume) {
-        if (!clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+        if (clip == null || !clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
             return;
         }
         FloatControl gainControl = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
@@ -217,5 +240,32 @@ public final class SoundManager {
 
     private float clamp01(float value) {
         return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
+    /**
+     * Pool circular (<b>Object Pool</b>) que prioriza clips inactivos antes de reciclar el más antiguo.
+     */
+    private static final class ClipPool {
+        private final List<Clip> clips;
+        private final AtomicInteger nextIndex = new AtomicInteger(0);
+
+        ClipPool(List<Clip> clips) {
+            this.clips = clips;
+        }
+
+        Clip acquire() {
+            if (clips.isEmpty()) {
+                return null;
+            }
+            // Primero buscar un clip libre que ya terminó su reproducción anterior
+            for (Clip clip : clips) {
+                if (!clip.isRunning()) {
+                    return clip;
+                }
+            }
+            // Si todos están sonando simultáneamente, reciclar por turno (round-robin)
+            int idx = Math.floorMod(nextIndex.getAndIncrement(), clips.size());
+            return clips.get(idx);
+        }
     }
 }

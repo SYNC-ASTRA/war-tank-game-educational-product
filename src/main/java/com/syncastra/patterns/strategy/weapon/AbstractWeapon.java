@@ -27,6 +27,7 @@ public abstract class AbstractWeapon implements WeaponStrategy {
     protected final double cooldownSeconds;
     protected final int maxActiveProjectiles;
     protected double cooldownRemaining = 0.0;
+    private double emptyClickCooldown = 0.0;
     // Proyectiles propios de esta instancia de arma (permite cambiar de arma sin quedar bloqueado por minas/balas previas)
     private final List<Projectile> ownActiveProjectiles = new ArrayList<>();
 
@@ -53,22 +54,31 @@ public abstract class AbstractWeapon implements WeaponStrategy {
         if (cooldownRemaining > 0.0) {
             cooldownRemaining = Math.max(0.0, cooldownRemaining - deltaSeconds);
         }
+        if (emptyClickCooldown > 0.0) {
+            emptyClickCooldown = Math.max(0.0, emptyClickCooldown - deltaSeconds);
+        }
     }
 
     @Override
     public final List<Projectile> fire(Tank owner, GameMap map, List<Projectile> activeProjectiles, GameEventBus eventBus) {
         ownActiveProjectiles.removeIf(Projectile::isExpired);
-        if (cooldownRemaining > 0.0 || ownActiveProjectiles.size() >= maxActiveProjectiles) {
-            if (ownActiveProjectiles.size() >= maxActiveProjectiles && cooldownRemaining <= 0.0 && eventBus != null) {
-                cooldownRemaining = 0.25;
+
+        // Si se alcanzó el límite máximo de balas activas, emitir el sonido de "sin munición / recarga"
+        if (ownActiveProjectiles.size() >= maxActiveProjectiles) {
+            if (emptyClickCooldown <= 0.0 && cooldownRemaining <= 0.0 && eventBus != null) {
+                emptyClickCooldown = 0.35;
                 eventBus.publish(GameEvent.of(
                         GameEventType.WEAPON_RECHARGE_DENIED,
                         "Strategy",
                         getClass().getSimpleName(),
-                        owner.getName() + " alcanzó el límite de proyectiles con " + displayName,
+                        owner.getName() + " sin munición disponible en " + displayName + " (" + maxActiveProjectiles + "/" + maxActiveProjectiles + ")",
                         weaponCode
                 ));
             }
+            return Collections.emptyList();
+        }
+
+        if (cooldownRemaining > 0.0) {
             return Collections.emptyList();
         }
 

@@ -8,6 +8,7 @@ import com.syncastra.patterns.gamemode.GameModeType;
 import com.syncastra.ui.MainWindow;
 import com.syncastra.ui.ScreenId;
 import com.syncastra.ui.UiTheme;
+import com.syncastra.ui.components.ColorToneDialog;
 import com.syncastra.ui.components.TankPreviewCanvas;
 
 import javax.swing.BorderFactory;
@@ -15,7 +16,6 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
-import javax.swing.JColorChooser;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -37,11 +37,14 @@ public class MatchSetupPanel extends JPanel {
 
     private static final Color[] QUICK_PALETTE = {
             new Color(56, 189, 108),
+            new Color(101, 134, 62),
             new Color(56, 189, 248),
+            new Color(59, 130, 246),
             new Color(239, 68, 68),
             new Color(245, 158, 11),
             new Color(168, 85, 247),
-            new Color(236, 72, 153)
+            new Color(236, 72, 153),
+            new Color(226, 232, 240)
     };
 
     private static final String[] PREVIEW_WEAPONS = {
@@ -313,21 +316,28 @@ public class MatchSetupPanel extends JPanel {
 
             for (Color swatch : QUICK_PALETTE) {
                 JButton btn = new JButton();
-                btn.setPreferredSize(new Dimension(24, 24));
+                btn.setPreferredSize(new Dimension(22, 22));
                 btn.setBackground(swatch);
                 btn.setFocusPainted(false);
                 btn.addActionListener(e -> applyColor(forBase, swatch));
                 row.add(btn);
             }
 
-            JButton customBtn = UiTheme.createButton("Otro...", UiTheme.BG_ELEVATED, UiTheme.TEXT_PRIMARY, 74, 26);
+            JButton customBtn = UiTheme.createButton("Tono...", UiTheme.ACCENT_PRIMARY, UiTheme.BG_DARK, 76, 26);
             customBtn.setFont(UiTheme.FONT_SMALL);
             customBtn.addActionListener(e -> {
                 Color initial = forBase ? profile.getBaseColor() : profile.getCannonColor();
-                Color chosen = JColorChooser.showDialog(this, "Selecciona " + labelText, initial);
-                if (chosen != null) {
-                    applyColor(forBase, chosen);
-                }
+                Color other = forBase ? profile.getCannonColor() : profile.getBaseColor();
+                ColorToneDialog.showPicker(
+                        this,
+                        "Elegir " + labelText,
+                        initial,
+                        forBase,
+                        other,
+                        armoredPreview,
+                        PREVIEW_WEAPONS[weaponPreviewIdx],
+                        chosen -> applyColor(forBase, chosen)
+                );
             });
             row.add(customBtn);
             return row;

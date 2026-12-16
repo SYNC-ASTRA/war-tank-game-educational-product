@@ -1,0 +1,183 @@
+package com.syncastra.patterns.composite;
+
+import com.syncastra.assets.AssetManager;
+
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Fachada sobre la jerarquía <b>Composite</b> del mapa de juego ({@link MapGroup}).
+ *
+ * <p>Combina la capa base de laberinto ({@link ImageMazeLayer}) con elementos dinámicos como
+ * muros destructibles ({@link DestructibleWallElement}) y zonas de captura ({@link ControlZoneElement}),
+ * además de ofrecer utilidades de spawn seguro y línea de visión (raycast) para la IA.
+ */
+public class GameMap {
+
+    private final int mapNumber;
+    private final ImageMazeLayer baseLayer;
+    private final MapGroup rootGroup;
+    private final MapGroup dynamicElementsGroup;
+    private final Random random;
+
+    /**
+     * Crea un mapa cargando una de las 12 plantillas PNG disponibles.
+     *
+     * @param mapNumber Número de mapa (1..12) o 0 para aleatorio.
+     * @param seed      Semilla opcional para generación determinista en pruebas.
+     */
+    public GameMap(int mapNumber, Random random) {
+        this.random = random != null ? random : new Random();
+        this.mapNumber = (mapNumber >= 1 && mapNumber <= AssetManager.TOTAL_MAPS)
+                ? mapNumber
+                : (1 + this.random.nextInt(AssetManager.TOTAL_MAPS));
+
+        BufferedImage image = AssetManager.getInstance().getMapImage(this.mapNumber);
+        this.baseLayer = new ImageMazeLayer(image);
+
+        this.rootGroup = new MapGroup("MapRoot");
+        this.dynamicElementsGroup = new MapGroup("DynamicElements");
+        this.rootGroup.add(baseLayer);
+        this.rootGroup.add(dynamicElementsGroup);
+    }
+
+    /**
+     * Constructor para pruebas unitarias con una imagen personalizada en memoria.
+     */
+    public GameMap(BufferedImage customMapImage, Random random) {
+        this.random = random != null ? random : new Random();
+        this.mapNumber = 0;
+        this.baseLayer = new ImageMazeLayer(customMapImage);
+        this.rootGroup = new MapGroup("MapRoot");
+        this.dynamicElementsGroup = new MapGroup("DynamicElements");
+        this.rootGroup.add(baseLayer);
+        this.rootGroup.add(dynamicElementsGroup);
+    }
+
+    /**
+     * Agrega un elemento dinámico (muro destructible, zona de captura, etc.) al Composite.
+     */
+    public void addDynamicElement(MapElement element) {
+        dynamicElementsGroup.add(element);
+    }
+
+    /**
+     * Genera bloques destructibles en posiciones libres del laberinto.
+     *
+     * @param count Cantidad de bloques a intentar colocar.
+     */
+    public void populateDestructibleWalls(int count) {
+        double blockSize = 44.0;
+        for (int i = 0; i < count; i++) {
+            Point p = findRandomFreePosition(34.0, List.of(), 0);
+            dynamicElementsGroup.add(new DestructibleWallElement(p.x, p.y, blockSize, 90));
+        }
+    }
+
+    public boolean isWall(double x, double y) {
+        return rootGroup.collidesWithPoint(x, y);
+    }
+
+    public boolean collidesWithCircle(double centerX, double centerY, double radius) {
+        return rootGroup.collidesWithCircle(centerX, centerY, radius);
+    }
+
+    /**
+     * Intenta dañar un elemento destructible en las coordenadas dadas y purga los destruidos.
+     *
+     * @return {@code true} si se destruyó al menos un bloque con este impacto.
+     */
+    public boolean damageDestructibleAt(double x, double y, int damage) {
+        boolean hit = dynamicElementsGroup.damageAt(x, y, damage);
+        if (hit) {
+            return dynamicElementsGroup.pruneInactive() > 0;
+        }
+        return false;
+    }
+
+    /**
+     * Busca una posición libre de colisiones, opcionalmente alejada de puntos existentes (otros tanques).
+     */
+    public Point findRandomFreePosition(double clearanceRadius, List<Point> avoidPoints, double minDistance) {
+        int margin = (int) Math.ceil(clearanceRadius) + 20;
+        int usableW = Math.max(1, getWidth() - margin * 2);
+        int usableH = Math.max(1, getHeight() - margin * 2);
+
+        for (int attempt = 0; attempt < 600; attempt++) {
+            int px = margin + random.nextInt(usableW);
+            int py = margin + random.nextInt(usableH);
+
+            if (collidesWithCircle(px, py, clearanceRadius)) {
+                continue;
+            }
+
+            boolean tooClose = false;
+            if (avoidPoints != null && minDistance > 0) {
+                for (Point other : avoidPoints) {
+                    if (other.distance(px, py) < minDistance) {
+                        tooClose = true;
+                        break;
+                    }
+                }
+            }
+            if (!tooClose) {
+                return new Point(px, py);
+            }
+        }
+
+        // Segundo intento relajando la distancia mínima entre jugadores
+        for (int attempt = 0; attempt < 300; attempt++) {
+            int px = margin + random.nextInt(usableW);
+            int py = margin + random.nextInt(usableH);
+            if (!collidesWithCircle(px, py, clearanceRadius)) {
+                return new Point(px, py);
+            }
+        }
+        return new Point(getWidth() / 2, getHeight() / 2);
+    }
+
+    /**
+     * Comprueba mediante raycast simple si hay línea de visión directa sin muros entre dos puntos.
+     * Usado por las estrategias de IA para decidir cuándo disparar.
+     */
+    public boolean hasLineOfSight(double x1, double y1, double x2, double y2) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double distance = Math.hypot(dx, dy);
+        if (distance < 1.0) {
+            return true;
+        }
+        double step = 8.0;
+        int steps = (int) (distance / step);
+        for (int i = 1; i < steps; i++) {
+            double t = (double) i / steps;
+            if (isWall(x1 + dx * t, y1 + dy * t)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public void render(Graphics2D g2d) {
+        rootGroup.render(g2d);
+    }
+
+    public int getWidth() {
+        return baseLayer.getWidth();
+    }
+
+    public int getHeight() {
+        return baseLayer.getHeight();
+    }
+
+    public int getMapNumber() {
+        return mapNumber;
+    }
+
+    public MapGroup getRootGroup() {
+        return rootGroup;
+    }
+}

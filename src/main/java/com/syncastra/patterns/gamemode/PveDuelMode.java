@@ -24,8 +24,8 @@ public class PveDuelMode implements GameMode {
     @Override
     public void setupRound(GameWorld world) {
         GameSession session = world.getSession();
-        Point p1Spawn = world.getMap().findRandomFreePosition(34.0, List.of(), 0);
-        Point botSpawn = world.getMap().findRandomFreePosition(34.0, List.of(p1Spawn), 400.0);
+        Point p1Spawn = world.getMap().findRandomFreePosition(42.0, List.of(), 0);
+        Point botSpawn = world.getMap().findRandomFreePosition(42.0, List.of(p1Spawn), 400.0);
 
         Tank human = new TankBuilder()
                 .fromProfile(session.getPlayer1())

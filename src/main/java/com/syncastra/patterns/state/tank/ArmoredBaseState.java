@@ -52,6 +52,16 @@ public class ArmoredBaseState implements TankBaseState {
     }
 
     @Override
+    public double getHullHalfLength() {
+        return 25.0;
+    }
+
+    @Override
+    public double getHullHalfWidth() {
+        return 18.5;
+    }
+
+    @Override
     public int applyDamage(int rawDamage) {
         int effective = Math.max(1, (int) Math.round(rawDamage * DAMAGE_MULTIPLIER));
         currentHealth = Math.max(0, currentHealth - effective);

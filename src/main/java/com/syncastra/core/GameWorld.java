@@ -338,6 +338,7 @@ public class GameWorld {
             for (Tank tank : tanks) {
                 if (item.collidesWith(tank)) {
                     tank.applySkill(item.getEffect());
+                    tank.ensureClearOfWalls(map, tanks);
                     item.markCollected();
                     it.remove();
                     break;

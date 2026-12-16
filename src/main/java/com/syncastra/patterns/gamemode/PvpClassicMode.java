@@ -23,8 +23,8 @@ public class PvpClassicMode implements GameMode {
     @Override
     public void setupRound(GameWorld world) {
         GameSession session = world.getSession();
-        Point p1Spawn = world.getMap().findRandomFreePosition(34.0, List.of(), 0);
-        Point p2Spawn = world.getMap().findRandomFreePosition(34.0, List.of(p1Spawn), 380.0);
+        Point p1Spawn = world.getMap().findRandomFreePosition(42.0, List.of(), 0);
+        Point p2Spawn = world.getMap().findRandomFreePosition(42.0, List.of(p1Spawn), 380.0);
 
         Tank t1 = new TankBuilder()
                 .fromProfile(session.getPlayer1())

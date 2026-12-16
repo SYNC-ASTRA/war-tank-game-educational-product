@@ -49,6 +49,16 @@ public class RocketCannon extends AbstractWeapon {
     }
 
     @Override
+    public double getBarrelTipOffset() {
+        return 38.0;
+    }
+
+    @Override
+    public double getBarrelHalfWidth() {
+        return 5.5;
+    }
+
+    @Override
     public void steerActiveProjectiles(double angleDelta, List<Projectile> activeProjectiles) {
         for (Projectile projectile : activeProjectiles) {
             if (projectile instanceof GuidedRocket rocket) {

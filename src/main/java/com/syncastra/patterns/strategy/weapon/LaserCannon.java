@@ -35,4 +35,14 @@ public class LaserCannon extends AbstractWeapon {
     protected double getPivotOffsetRatio() {
         return AssetManager.getCannonPivotOffsetRatio(AssetManager.CANNON_LASER);
     }
+
+    @Override
+    public double getBarrelTipOffset() {
+        return 38.5;
+    }
+
+    @Override
+    public double getBarrelHalfWidth() {
+        return 6.0;
+    }
 }

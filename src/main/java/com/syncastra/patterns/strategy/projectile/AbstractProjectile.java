@@ -119,8 +119,8 @@ public abstract class AbstractProjectile implements Projectile {
         if (tank == owner && !armedForOwner) {
             return false;
         }
-        double dist = Math.hypot(x - tank.getX(), y - tank.getY());
-        return dist <= (tank.getCollisionRadius() + collisionRadius);
+        // Colisión precisa contra la silueta orientada completa del tanque (chasis + cañón)
+        return tank.containsPoint(x, y, collisionRadius);
     }
 
     @Override

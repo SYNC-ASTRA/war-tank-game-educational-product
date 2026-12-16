@@ -41,4 +41,14 @@ public class ShotgunCannon extends AbstractWeapon {
     protected double getPivotOffsetRatio() {
         return AssetManager.getCannonPivotOffsetRatio(AssetManager.CANNON_SHOTGUN);
     }
+
+    @Override
+    public double getBarrelTipOffset() {
+        return 33.0;
+    }
+
+    @Override
+    public double getBarrelHalfWidth() {
+        return 7.0;
+    }
 }

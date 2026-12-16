@@ -70,4 +70,14 @@ public interface WeaponStrategy {
      * Devuelve el porcentaje de recarga disponible (0.0 recién disparada a 1.0 lista para disparar).
      */
     double getCooldownProgress();
+
+    /**
+     * Alcance frontal del cañón desde el centro del tanque en píxeles del mundo (para colisión real del contorno).
+     */
+    double getBarrelTipOffset();
+
+    /**
+     * Semiancho del cañón que sobresale del chasis en píxeles del mundo.
+     */
+    double getBarrelHalfWidth();
 }

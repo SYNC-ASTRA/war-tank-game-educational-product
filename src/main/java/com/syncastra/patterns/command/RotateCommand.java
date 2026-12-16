@@ -19,6 +19,6 @@ public class RotateCommand implements TankCommand {
 
     @Override
     public void execute(Tank tank, double deltaSeconds, GameMap map, List<Tank> allTanks, List<Projectile> worldProjectiles) {
-        tank.rotate(direction, deltaSeconds);
+        tank.rotate(direction, deltaSeconds, map, allTanks);
     }
 }

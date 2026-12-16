@@ -33,7 +33,7 @@ public class SurvivalMode implements GameMode {
         previousDeadBots = 0;
         GameSession session = world.getSession();
 
-        Point p1Spawn = world.getMap().findRandomFreePosition(34.0, List.of(), 0);
+        Point p1Spawn = world.getMap().findRandomFreePosition(42.0, List.of(), 0);
         Tank human = new TankBuilder()
                 .fromProfile(session.getPlayer1())
                 .asBot(false)
@@ -52,7 +52,7 @@ public class SurvivalMode implements GameMode {
         occupied.add(playerPoint);
 
         for (int i = 1; i <= botCount; i++) {
-            Point spawn = world.getMap().findRandomFreePosition(34.0, occupied, 280.0);
+            Point spawn = world.getMap().findRandomFreePosition(42.0, occupied, 280.0);
             occupied.add(spawn);
 
             Tank bot = EnemyFactory.createWaveBot(i, wave, spawn, world.getEventBus());

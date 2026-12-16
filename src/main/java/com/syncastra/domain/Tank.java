@@ -85,27 +85,59 @@ public class Tank {
     }
 
     /**
-     * Rota el tanque y delega el guiado de proyectiles activos (ej. cohete) a la estrategia del arma.
+     * Rota el tanque sin validar colisiones de mapa (útil en pruebas unitarias sin laberinto).
+     */
+    public void rotate(double direction, double deltaSeconds) {
+        rotate(direction, deltaSeconds, null, null);
+    }
+
+    /**
+     * Rota el tanque validando que ni las esquinas del chasis ni el cañón que sobresale
+     * atraviesen muros u otros tanques. Si rozan un muro al girar, intenta un pequeño deslizamiento
+     * de empuje para mantener una sensación física suave.
      *
      * @param direction    -1 para izquierda, +1 para derecha.
      * @param deltaSeconds Tiempo transcurrido en segundos.
+     * @param map          Mapa compuesto para validar el contorno orientado.
+     * @param allTanks     Lista de tanques activos.
      */
-    public void rotate(double direction, double deltaSeconds) {
+    public void rotate(double direction, double deltaSeconds, GameMap map, List<Tank> allTanks) {
         if (!alive) {
             return;
         }
         double angleDelta = direction * baseState.getRotationSpeedRadPerSec() * deltaSeconds;
-        this.angle += angleDelta;
+        double candidateAngle = this.angle + angleDelta;
+
+        // Primero guiar proyectiles teledirigidos independientemente de si el chasis topa una pared
         weaponStrategy.steerActiveProjectiles(angleDelta, activeProjectiles);
+
+        if (canOccupyPose(x, y, candidateAngle, map, allTanks)) {
+            this.angle = candidateAngle;
+            return;
+        }
+
+        // Si el cañón o una esquina roza un muro al girar, intentar un micro-deslizamiento hacia atrás o lateral
+        double[][] nudges = {
+                {-Math.cos(candidateAngle) * 2.5, -Math.sin(candidateAngle) * 2.5},
+                {-Math.cos(candidateAngle) * 5.0, -Math.sin(candidateAngle) * 5.0},
+                {-Math.sin(candidateAngle) * 2.5, Math.cos(candidateAngle) * 2.5},
+                {Math.sin(candidateAngle) * 2.5, -Math.cos(candidateAngle) * 2.5}
+        };
+        for (double[] nudge : nudges) {
+            double nx = x + nudge[0];
+            double ny = y + nudge[1];
+            if (canOccupyPose(nx, ny, candidateAngle, map, allTanks)) {
+                x = nx;
+                y = ny;
+                this.angle = candidateAngle;
+                return;
+            }
+        }
     }
 
     /**
-     * Desplaza el tanque hacia adelante (+1) o atrás (-1) con deslizamiento suave contra muros.
-     *
-     * @param direction    +1 adelante, -1 atrás.
-     * @param deltaSeconds Tiempo transcurrido en segundos.
-     * @param map          Mapa compuesto para detección de colisiones.
-     * @param allTanks     Todos los tanques en el campo para evitar solapamientos.
+     * Desplaza el tanque hacia adelante (+1) o atrás (-1) respetando el contorno completo
+     * (chasis rectangular + cañón sobresaliente) con deslizamiento suave contra muros.
      */
     public void move(double direction, double deltaSeconds, GameMap map, List<Tank> allTanks) {
         if (!alive) {
@@ -117,15 +149,15 @@ public class Tank {
         double targetX = x + Math.cos(angle) * distance;
         double targetY = y + Math.sin(angle) * distance;
 
-        if (canOccupy(targetX, targetY, map, allTanks)) {
+        if (canOccupyPose(targetX, targetY, angle, map, allTanks)) {
             x = targetX;
             y = targetY;
         } else {
             // Deslizamiento por eje independiente para evitar que el tanque se atasque en esquinas
-            if (canOccupy(targetX, y, map, allTanks)) {
+            if (canOccupyPose(targetX, y, angle, map, allTanks)) {
                 x = targetX;
             }
-            if (canOccupy(x, targetY, map, allTanks)) {
+            if (canOccupyPose(x, targetY, angle, map, allTanks)) {
                 y = targetY;
             }
         }
@@ -293,38 +325,197 @@ public class Tank {
     }
 
     /**
-     * Renderiza información de depuración (hitboxes y vector de dirección) al activar F1.
+     * Renderiza la silueta exacta orientada de colisión (chasis rectangular rojo + cañón verde) al activar F1.
      */
     public void renderDebug(Graphics2D g2d) {
         if (!alive) {
             return;
         }
-        int r = (int) Math.round(COLLISION_RADIUS);
-        g2d.setColor(new Color(239, 68, 68, 180));
-        g2d.drawOval((int) Math.round(x) - r, (int) Math.round(y) - r, r * 2, r * 2);
+        Graphics2D copy = (Graphics2D) g2d.create();
+        copy.translate(x, y);
+        copy.rotate(angle);
 
-        // Vector de dirección frontal
-        g2d.setColor(new Color(34, 197, 94, 210));
-        g2d.drawLine((int) x, (int) y,
-                (int) (x + Math.cos(angle) * 34),
-                (int) (y + Math.sin(angle) * 34));
+        double halfL = baseState.getHullHalfLength();
+        double halfW = baseState.getHullHalfWidth();
+
+        // Contorno orientado del cuerpo/chasis del tanque
+        copy.setColor(new Color(239, 68, 68, 210));
+        copy.drawRect((int) Math.round(-halfL), (int) Math.round(-halfW),
+                (int) Math.round(halfL * 2), (int) Math.round(halfW * 2));
+
+        // Contorno orientado del cañón que sobresale del chasis
+        double barrelTip = weaponStrategy != null ? weaponStrategy.getBarrelTipOffset() : 0.0;
+        double barrelHW = weaponStrategy != null ? weaponStrategy.getBarrelHalfWidth() : 0.0;
+        if (barrelTip > halfL && barrelHW > 0.0) {
+            copy.setColor(new Color(34, 197, 94, 220));
+            copy.drawRect((int) Math.round(halfL), (int) Math.round(-barrelHW),
+                    (int) Math.round(barrelTip - halfL), (int) Math.round(barrelHW * 2));
+        }
+
+        // Centro de pivote
+        copy.setColor(new Color(56, 189, 248));
+        copy.fillOval(-2, -2, 4, 4);
+        copy.dispose();
     }
 
-    private boolean canOccupy(double targetX, double targetY, GameMap map, List<Tank> allTanks) {
-        if (map != null && map.collidesWithCircle(targetX, targetY, COLLISION_RADIUS)) {
-            return false;
+    /**
+     * Comprueba si un punto del mundo cae dentro del contorno exacto del tanque (chasis orientado + cañón).
+     *
+     * @param worldX  Coordenada X global.
+     * @param worldY  Coordenada Y global.
+     * @param padding Margen extra (por ejemplo, el radio de una bala).
+     * @return {@code true} si el punto impacta el cuerpo o el cañón del tanque.
+     */
+    public boolean containsPoint(double worldX, double worldY, double padding) {
+        double dx = worldX - x;
+        double dy = worldY - y;
+        double cos = Math.cos(-angle);
+        double sin = Math.sin(-angle);
+        double localX = dx * cos - dy * sin;
+        double localY = dx * sin + dy * cos;
+
+        double halfL = baseState.getHullHalfLength();
+        double halfW = baseState.getHullHalfWidth();
+        if (Math.abs(localX) <= halfL + padding && Math.abs(localY) <= halfW + padding) {
+            return true;
         }
-        if (allTanks != null) {
-            double minTankDist = COLLISION_RADIUS * 2.0;
-            for (Tank other : allTanks) {
-                if (other != this && other.isAlive()) {
-                    if (Math.hypot(targetX - other.x, targetY - other.y) < minTankDist) {
+
+        double barrelTip = weaponStrategy != null ? weaponStrategy.getBarrelTipOffset() : 0.0;
+        double barrelHW = weaponStrategy != null ? weaponStrategy.getBarrelHalfWidth() : 0.0;
+        if (barrelTip > halfL && barrelHW > 0.0) {
+            return localX >= halfL - padding && localX <= barrelTip + padding
+                    && Math.abs(localY) <= barrelHW + padding;
+        }
+        return false;
+    }
+
+    /**
+     * Verifica si el contorno completo del tanque (chasis rectangular + cañón sobresaliente)
+     * puede ocupar la pose {@code (targetX, targetY, targetAngle)} sin tocar muros ni otros tanques.
+     */
+    public boolean canOccupyPose(double targetX, double targetY, double targetAngle, GameMap map, List<Tank> allTanks) {
+        double cos = Math.cos(targetAngle);
+        double sin = Math.sin(targetAngle);
+        double halfL = baseState.getHullHalfLength();
+        double halfW = baseState.getHullHalfWidth();
+        double barrelTip = weaponStrategy != null ? weaponStrategy.getBarrelTipOffset() : 0.0;
+        double barrelHW = weaponStrategy != null ? weaponStrategy.getBarrelHalfWidth() : 0.0;
+
+        if (map != null) {
+            // 1. Muestreo fino (cada 4 px) sobre todo el perímetro e interior del chasis orientado
+            double step = 4.0;
+            for (double lx = -halfL; lx <= halfL + 0.01; lx = nextStep(lx, halfL, step)) {
+                for (double ly = -halfW; ly <= halfW + 0.01; ly = nextStep(ly, halfW, step)) {
+                    // Revisar contorno exterior y ejes internos (los muros miden >= 6 px)
+                    boolean onEdge = Math.abs(lx) >= halfL - 0.5 || Math.abs(ly) >= halfW - 0.5;
+                    boolean onCross = Math.abs(lx) < step || Math.abs(ly) < step;
+                    if (!onEdge && !onCross) {
+                        continue;
+                    }
+                    double wx = targetX + lx * cos - ly * sin;
+                    double wy = targetY + lx * sin + ly * cos;
+                    if (map.isWall(wx, wy)) {
                         return false;
                     }
                 }
             }
+
+            // 2. Muestreo fino sobre el cañón sobresaliente para impedir que atraviese muros
+            if (barrelTip > halfL && barrelHW > 0.0) {
+                for (double lx = halfL; lx <= barrelTip + 0.01; lx = nextStep(lx, barrelTip, 3.5)) {
+                    for (double ly : new double[]{-barrelHW, 0.0, barrelHW}) {
+                        double wx = targetX + lx * cos - ly * sin;
+                        double wy = targetY + lx * sin + ly * cos;
+                        if (map.isWall(wx, wy)) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Colisión contorno vs contorno con otros tanques vivos
+        if (allTanks != null) {
+            double maxReach = Math.max(Math.hypot(halfL, halfW), barrelTip);
+            for (Tank other : allTanks) {
+                if (other == this || !other.isAlive()) {
+                    continue;
+                }
+                double otherMaxReach = Math.max(
+                        Math.hypot(other.baseState.getHullHalfLength(), other.baseState.getHullHalfWidth()),
+                        other.weaponStrategy != null ? other.weaponStrategy.getBarrelTipOffset() : 0.0
+                );
+                // Descarte rápido por distancia máxima
+                if (Math.hypot(targetX - other.x, targetY - other.y) > maxReach + otherMaxReach + 2.0) {
+                    continue;
+                }
+                if (overlapsOtherTank(targetX, targetY, cos, sin, halfL, halfW, barrelTip, barrelHW, other)) {
+                    return false;
+                }
+            }
         }
         return true;
+    }
+
+    private boolean overlapsOtherTank(double cx, double cy, double cos, double sin,
+                                      double halfL, double halfW, double barrelTip, double barrelHW,
+                                      Tank other) {
+        // Verificar esquinas y puntos clave de este tanque dentro del contorno del otro
+        double[][] samplePoints = {
+                {-halfL, -halfW}, {-halfL, halfW}, {halfL, -halfW}, {halfL, halfW},
+                {0.0, -halfW}, {0.0, halfW}, {-halfL, 0.0}, {halfL, 0.0}, {0.0, 0.0}
+        };
+        for (double[] pt : samplePoints) {
+            double wx = cx + pt[0] * cos - pt[1] * sin;
+            double wy = cy + pt[0] * sin + pt[1] * cos;
+            if (other.containsPoint(wx, wy, 1.0)) {
+                return true;
+            }
+        }
+        if (barrelTip > halfL && barrelHW > 0.0) {
+            double midBarrel = (halfL + barrelTip) * 0.5;
+            double[][] barrelPts = {
+                    {midBarrel, 0.0}, {barrelTip, -barrelHW}, {barrelTip, 0.0}, {barrelTip, barrelHW}
+            };
+            for (double[] pt : barrelPts) {
+                double wx = cx + pt[0] * cos - pt[1] * sin;
+                double wy = cy + pt[0] * sin + pt[1] * cos;
+                if (other.containsPoint(wx, wy, 1.0)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private double nextStep(double current, double max, double step) {
+        if (current >= max) {
+            return max + 1.0;
+        }
+        return Math.min(max, current + step);
+    }
+
+    /**
+     * Si el tanque cambió a un arma más larga o base más ancha justo pegado a una pared,
+     * intenta desplazarlo suavemente unos píxeles hacia un espacio libre para no quedar rozando el muro.
+     */
+    public void ensureClearOfWalls(GameMap map, List<Tank> allTanks) {
+        if (map == null || canOccupyPose(x, y, angle, map, allTanks)) {
+            return;
+        }
+        double[] radii = {4.0, 8.0, 12.0, 16.0};
+        for (double dist : radii) {
+            for (int i = 0; i < 8; i++) {
+                double dir = angle + Math.PI + (i * Math.PI / 4.0);
+                double nx = x + Math.cos(dir) * dist;
+                double ny = y + Math.sin(dir) * dist;
+                if (canOccupyPose(nx, ny, angle, map, allTanks)) {
+                    x = nx;
+                    y = ny;
+                    return;
+                }
+            }
+        }
     }
 
     public int getPlayerId() { return playerId; }

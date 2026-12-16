@@ -45,6 +45,16 @@ public interface TankBaseState {
     double getDamageMultiplier();
 
     /**
+     * Semilongitud (eje frontal X) del chasis rectangular del tanque en píxeles del mundo.
+     */
+    double getHullHalfLength();
+
+    /**
+     * Semiancho (eje lateral Y) del chasis rectangular del tanque en píxeles del mundo.
+     */
+    double getHullHalfWidth();
+
+    /**
      * Aplica daño a esta base teniendo en cuenta su resistencia.
      *
      * @param rawDamage Daño bruto del proyectil.

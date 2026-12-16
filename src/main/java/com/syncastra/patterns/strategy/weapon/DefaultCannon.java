@@ -35,4 +35,14 @@ public class DefaultCannon extends AbstractWeapon {
     protected double getPivotOffsetRatio() {
         return AssetManager.getCannonPivotOffsetRatio(AssetManager.CANNON_DEFAULT);
     }
+
+    @Override
+    public double getBarrelTipOffset() {
+        return 33.5;
+    }
+
+    @Override
+    public double getBarrelHalfWidth() {
+        return 4.0;
+    }
 }

@@ -53,4 +53,14 @@ public class MineDispenser extends AbstractWeapon {
     protected double getPivotOffsetRatio() {
         return AssetManager.getCannonPivotOffsetRatio(AssetManager.SHEET_CANNON_MINE);
     }
+
+    @Override
+    public double getBarrelTipOffset() {
+        return 0.0;
+    }
+
+    @Override
+    public double getBarrelHalfWidth() {
+        return 0.0;
+    }
 }

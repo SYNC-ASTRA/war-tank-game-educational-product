@@ -1,0 +1,417 @@
+package com.syncastra.core;
+
+import com.syncastra.domain.ExplosionEffect;
+import com.syncastra.domain.PickupItem;
+import com.syncastra.domain.Tank;
+import com.syncastra.patterns.command.FireCommand;
+import com.syncastra.patterns.command.InputBinding;
+import com.syncastra.patterns.command.MoveCommand;
+import com.syncastra.patterns.command.RotateCommand;
+import com.syncastra.patterns.command.TankCommand;
+import com.syncastra.patterns.composite.ControlZoneElement;
+import com.syncastra.patterns.composite.GameMap;
+import com.syncastra.patterns.factory.SkillCreator;
+import com.syncastra.patterns.factory.SkillEffect;
+import com.syncastra.patterns.factory.WeightedSkillFactory;
+import com.syncastra.patterns.gamemode.GameMode;
+import com.syncastra.patterns.gamemode.GameModeFactory;
+import com.syncastra.patterns.observer.GameEvent;
+import com.syncastra.patterns.observer.GameEventBus;
+import com.syncastra.patterns.observer.GameEventType;
+import com.syncastra.patterns.state.game.GameStateMachine;
+import com.syncastra.patterns.state.game.GameStateType;
+import com.syncastra.patterns.strategy.ai.TankAiStrategy;
+import com.syncastra.patterns.strategy.projectile.Projectile;
+
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+/**
+ * Núcleo de simulación del juego completamente desacoplado de Swing.
+ *
+ * <p>Coordina el mapa compuesto ({@link GameMap}), los tanques, proyectiles, power-ups,
+ * explosiones, estrategias de IA, máquina de estados ({@link GameStateMachine}) y el modo de juego activo.
+ */
+public class GameWorld {
+
+    private static final double SKILL_SPAWN_INTERVAL_SECONDS = 12.0;
+    private static final int INITIAL_SKILLS = 4;
+    private static final int MAX_ACTIVE_SKILLS = 5;
+
+    private final GameSession session;
+    private final GameEventBus eventBus;
+    private final GameStateMachine stateMachine;
+    private final SkillCreator skillFactory;
+    private final Random random;
+
+    private GameMode gameMode;
+    private GameMap map;
+    private ControlZoneElement controlZone;
+
+    private final List<Tank> tanks = new ArrayList<>();
+    private final Map<Tank, TankAiStrategy> botControllers = new HashMap<>();
+    private final List<Projectile> projectiles = new ArrayList<>();
+    private final List<PickupItem> pickups = new ArrayList<>();
+    private final List<ExplosionEffect> explosions = new ArrayList<>();
+
+    private double skillSpawnTimer = 0.0;
+    private boolean debugMode = false;
+
+    public GameWorld(GameSession session, GameEventBus eventBus) {
+        this(session, eventBus, new WeightedSkillFactory(), new Random());
+    }
+
+    public GameWorld(GameSession session, GameEventBus eventBus, SkillCreator skillFactory, Random random) {
+        this.session = session;
+        this.eventBus = eventBus;
+        this.stateMachine = new GameStateMachine(eventBus);
+        this.skillFactory = skillFactory;
+        this.random = random;
+    }
+
+    /**
+     * Inicia una partida completa desde cero con la configuración de {@link GameSession}.
+     */
+    public void startNewMatch() {
+        session.resetMatch();
+        this.gameMode = GameModeFactory.create(session.getConfig().getGameMode());
+        startRound();
+    }
+
+    /**
+     * Prepara e inicia la ronda actual (limpia entidades, crea mapa compuesto y spawns).
+     */
+    public void startRound() {
+        tanks.clear();
+        botControllers.clear();
+        projectiles.clear();
+        pickups.clear();
+        explosions.clear();
+        controlZone = null;
+        skillSpawnTimer = 0.0;
+
+        this.map = new GameMap(session.getConfig().getMapNumber(), random);
+        if (session.getConfig().isDestructibleWallsEnabled()) {
+            this.map.populateDestructibleWalls(6);
+        }
+
+        if (gameMode == null) {
+            this.gameMode = GameModeFactory.create(session.getConfig().getGameMode());
+        }
+        gameMode.setupRound(this);
+
+        // Generar habilidades iniciales usando la fábrica única (Factory Method)
+        for (int i = 0; i < INITIAL_SKILLS; i++) {
+            spawnRandomSkill();
+        }
+
+        stateMachine.transitionTo(GameStateType.PLAYING);
+    }
+
+    /**
+     * Avanza a la siguiente ronda tras finalizar la ronda actual.
+     */
+    public void nextRound() {
+        session.incrementRound();
+        startRound();
+    }
+
+    /**
+     * Registra un tanque en el mundo y su controlador de IA opcional.
+     */
+    public void addTank(Tank tank, TankAiStrategy aiStrategy) {
+        tanks.add(tank);
+        if (aiStrategy != null) {
+            botControllers.put(tank, aiStrategy);
+        }
+    }
+
+    /**
+     * Registra una zona de captura en el mapa compuesto (usada en Rey de la Colina).
+     */
+    public void setControlZone(ControlZoneElement zone) {
+        this.controlZone = zone;
+        if (zone != null && map != null) {
+            map.addDynamicElement(zone);
+        }
+    }
+
+    /**
+     * Actualiza toda la simulación en un paso de tiempo {@code deltaSeconds}.
+     *
+     * @param deltaSeconds Tiempo transcurrido en segundos (clamped para estabilidad).
+     * @param pressedKeys  Conjunto seguro de códigos de teclas actualmente presionadas.
+     */
+    public void update(double deltaSeconds, Set<Integer> pressedKeys) {
+        if (!stateMachine.getCurrentState().canUpdateWorld()) {
+            return;
+        }
+        double dt = Math.min(0.05, Math.max(0.0, deltaSeconds));
+
+        // Actualizar explosiones incluso durante ROUND_OVER para que terminen suavemente
+        updateExplosions(dt);
+
+        if (stateMachine.getCurrentType() != GameStateType.PLAYING) {
+            return;
+        }
+
+        // 1. Procesar entradas de jugadores humanos y decisiones de bots mediante el patrón Command
+        if (stateMachine.getCurrentState().canAcceptGameplayInput()) {
+            processTankControls(dt, pressedKeys);
+        }
+
+        // 2. Actualizar enfriamientos de armas y proyectiles
+        for (Tank tank : tanks) {
+            tank.updateWeapon(dt);
+        }
+        updateProjectiles(dt);
+
+        // 3. Actualizar y generar habilidades periódicamente
+        updatePickups(dt);
+
+        // 4. Delegar evaluación de reglas/victoria al modo de juego activo (Strategy)
+        if (gameMode != null) {
+            gameMode.update(this, dt);
+        }
+    }
+
+    private void processTankControls(double dt, Set<Integer> pressedKeys) {
+        InputBinding p1Keys = session.getConfig().getPlayer1Controls();
+        InputBinding p2Keys = session.getConfig().getPlayer2Controls();
+
+        for (Tank tank : tanks) {
+            if (!tank.isAlive()) {
+                continue;
+            }
+            List<TankCommand> commands;
+            if (tank.isBot()) {
+                TankAiStrategy ai = botControllers.get(tank);
+                commands = (ai != null) ? ai.decideCommands(tank, this, dt) : List.of();
+            } else {
+                InputBinding binding = (tank.getPlayerId() == 1) ? p1Keys : p2Keys;
+                commands = buildKeyboardCommands(binding, pressedKeys);
+            }
+
+            for (TankCommand cmd : commands) {
+                cmd.execute(tank, dt, map, tanks, projectiles);
+            }
+        }
+    }
+
+    private List<TankCommand> buildKeyboardCommands(InputBinding binding, Set<Integer> pressedKeys) {
+        if (binding == null || pressedKeys == null || pressedKeys.isEmpty()) {
+            return List.of();
+        }
+        List<TankCommand> commands = new ArrayList<>(4);
+        if (pressedKeys.contains(binding.getRotateLeftKey())) {
+            commands.add(new RotateCommand(-1.0));
+        }
+        if (pressedKeys.contains(binding.getRotateRightKey())) {
+            commands.add(new RotateCommand(1.0));
+        }
+        if (pressedKeys.contains(binding.getForwardKey())) {
+            commands.add(new MoveCommand(1.0));
+        }
+        if (pressedKeys.contains(binding.getBackwardKey())) {
+            commands.add(new MoveCommand(-1.0));
+        }
+        if (pressedKeys.contains(binding.getFireKey())) {
+            commands.add(new FireCommand());
+        }
+        return commands;
+    }
+
+    private void updateProjectiles(double dt) {
+        Iterator<Projectile> iterator = projectiles.iterator();
+        while (iterator.hasNext()) {
+            Projectile projectile = iterator.next();
+            boolean wasExpired = projectile.isExpired();
+            projectile.update(dt, map);
+
+            if (projectile.consumeWallDestroyedFlag()) {
+                explosions.add(new ExplosionEffect(projectile.getX(), projectile.getY(), 76));
+                eventBus.publish(GameEvent.of(
+                        GameEventType.WALL_DESTROYED,
+                        "Composite",
+                        "DestructibleWallElement",
+                        "Bloque destructible derribado en (" + (int) projectile.getX() + ", " + (int) projectile.getY() + ")"
+                ));
+            }
+
+            // Si un cohete chocó con muro y expiró, generar explosión + daño en área
+            if (!wasExpired && projectile.isExpired()) {
+                if (projectile.triggersExplosionEffect()) {
+                    triggerSplashExplosion(projectile);
+                }
+                iterator.remove();
+                continue;
+            }
+
+            // Verificar impacto directo contra cualquier tanque vivo
+            Tank hitTank = null;
+            for (Tank tank : tanks) {
+                if (projectile.collidesWith(tank)) {
+                    hitTank = tank;
+                    break;
+                }
+            }
+
+            if (hitTank != null) {
+                if (projectile.getSplashRadius() > 0.0) {
+                    triggerSplashExplosion(projectile);
+                } else {
+                    boolean destroyed = hitTank.takeDamage(projectile.getDamage());
+                    if (destroyed) {
+                        explosions.add(new ExplosionEffect(hitTank.getX(), hitTank.getY(), 110));
+                    }
+                }
+                projectile.markExpired();
+                iterator.remove();
+            }
+        }
+
+        for (Tank tank : tanks) {
+            tank.pruneExpiredProjectiles();
+        }
+    }
+
+    private void triggerSplashExplosion(Projectile projectile) {
+        explosions.add(new ExplosionEffect(projectile.getX(), projectile.getY(), 104));
+        double radius = Math.max(projectile.getSplashRadius(), 36.0);
+        for (Tank tank : tanks) {
+            if (!tank.isAlive()) {
+                continue;
+            }
+            double dist = Math.hypot(tank.getX() - projectile.getX(), tank.getY() - projectile.getY());
+            if (dist <= radius + tank.getCollisionRadius()) {
+                boolean destroyed = tank.takeDamage(projectile.getDamage());
+                if (destroyed) {
+                    explosions.add(new ExplosionEffect(tank.getX(), tank.getY(), 116));
+                }
+            }
+        }
+    }
+
+    private void updatePickups(double dt) {
+        skillSpawnTimer += dt;
+        if (skillSpawnTimer >= SKILL_SPAWN_INTERVAL_SECONDS) {
+            skillSpawnTimer = 0.0;
+            if (pickups.size() < MAX_ACTIVE_SKILLS) {
+                spawnRandomSkill();
+            }
+        }
+
+        Iterator<PickupItem> it = pickups.iterator();
+        while (it.hasNext()) {
+            PickupItem item = it.next();
+            item.update(dt);
+            for (Tank tank : tanks) {
+                if (item.collidesWith(tank)) {
+                    tank.applySkill(item.getEffect());
+                    item.markCollected();
+                    it.remove();
+                    break;
+                }
+            }
+        }
+    }
+
+    private void spawnRandomSkill() {
+        SkillEffect effect = skillFactory.createRandomSkill();
+        if (effect == null || map == null) {
+            return;
+        }
+        Point pos = map.findRandomFreePosition(28.0, List.of(), 0);
+        pickups.add(new PickupItem(pos.x, pos.y, effect));
+        eventBus.publish(GameEvent.of(
+                GameEventType.SKILL_SPAWNED,
+                "Factory",
+                skillFactory.getClass().getSimpleName(),
+                "Generado power-up: " + effect.getDisplayName()
+        ));
+    }
+
+    private void updateExplosions(double dt) {
+        Iterator<ExplosionEffect> it = explosions.iterator();
+        while (it.hasNext()) {
+            ExplosionEffect fx = it.next();
+            fx.update(dt);
+            if (fx.isFinished()) {
+                it.remove();
+            }
+        }
+    }
+
+    /**
+     * Transiciona a estado ROUND_OVER y publica el evento correspondiente.
+     */
+    public void finishRound() {
+        stateMachine.transitionTo(GameStateType.ROUND_OVER);
+        eventBus.publish(GameEvent.of(
+                GameEventType.ROUND_ENDED,
+                "State",
+                GameStateMachine.class.getSimpleName(),
+                session.getLastRoundSummary()
+        ));
+    }
+
+    /**
+     * Transiciona a estado MATCH_OVER y publica el fin de partida.
+     */
+    public void finishMatch() {
+        stateMachine.transitionTo(GameStateType.MATCH_OVER);
+        eventBus.publish(GameEvent.of(
+                GameEventType.MATCH_ENDED,
+                "State",
+                GameStateMachine.class.getSimpleName(),
+                "Fin de partida: " + session.getMatchWinnerName()
+        ));
+    }
+
+    /**
+     * Dibuja todos los elementos del mundo (mapa compuesto, power-ups, proyectiles, tanques y explosiones).
+     */
+    public void render(Graphics2D g2d) {
+        if (map != null) {
+            map.render(g2d);
+        }
+        for (PickupItem item : pickups) {
+            item.render(g2d);
+        }
+        for (Projectile projectile : projectiles) {
+            projectile.render(g2d);
+        }
+        for (Tank tank : tanks) {
+            tank.render(g2d);
+            if (debugMode) {
+                tank.renderDebug(g2d);
+            }
+        }
+        for (ExplosionEffect fx : explosions) {
+            fx.render(g2d);
+        }
+    }
+
+    public void toggleDebugMode() {
+        this.debugMode = !this.debugMode;
+    }
+
+    public boolean isDebugMode() { return debugMode; }
+    public GameSession getSession() { return session; }
+    public GameEventBus getEventBus() { return eventBus; }
+    public GameStateMachine getStateMachine() { return stateMachine; }
+    public GameMode getGameMode() { return gameMode; }
+    public GameMap getMap() { return map; }
+    public ControlZoneElement getControlZone() { return controlZone; }
+    public List<Tank> getTanks() { return Collections.unmodifiableList(tanks); }
+    public List<Projectile> getProjectiles() { return Collections.unmodifiableList(projectiles); }
+    public List<PickupItem> getPickups() { return Collections.unmodifiableList(pickups); }
+}

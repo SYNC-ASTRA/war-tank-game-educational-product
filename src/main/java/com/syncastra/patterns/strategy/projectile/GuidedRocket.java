@@ -16,12 +16,12 @@ import java.awt.image.BufferedImage;
 public class GuidedRocket extends AbstractProjectile {
 
     private static final double SPEED_PX_SEC = 235.0;
-    private static final int RENDER_SIZE = 44;
+    private static final int RENDER_SIZE = 28;
 
     private final SpriteAnimation animation;
 
     public GuidedRocket(double x, double y, double angle, Tank owner) {
-        super(x, y, angle, SPEED_PX_SEC, 135, 6.5, 52.0, 9.0, owner);
+        super(x, y, angle, SPEED_PX_SEC, 135, 6.5, 52.0, 6.0, owner);
         this.animation = new SpriteAnimation(
                 AssetManager.getInstance().getSpriteSheet(AssetManager.SHEET_ROCKET),
                 0.06,

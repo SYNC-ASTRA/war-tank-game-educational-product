@@ -186,9 +186,12 @@ public class HunterBotStrategy implements TankAiStrategy {
                 continue;
             }
             double dist = Math.hypot(p.getX() - self.getX(), p.getY() - self.getY());
-            if (p instanceof ProximityMine && dist < 76.0 && dist < bestDist) {
-                bestDist = dist;
-                nearest = p;
+            if (p instanceof ProximityMine mine) {
+                // Juego justo: el bot solo esquiva minas mientras sean visibles (< 5 segundos)
+                if (mine.isVisible() && dist < 76.0 && dist < bestDist) {
+                    bestDist = dist;
+                    nearest = p;
+                }
             } else if (p.getOwner() != self && dist < 105.0 && dist < bestDist) {
                 bestDist = dist;
                 nearest = p;

@@ -23,6 +23,7 @@ import com.syncastra.patterns.state.game.GameStateMachine;
 import com.syncastra.patterns.state.game.GameStateType;
 import com.syncastra.patterns.strategy.ai.TankAiStrategy;
 import com.syncastra.patterns.strategy.projectile.Projectile;
+import com.syncastra.patterns.strategy.projectile.ProximityMine;
 
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -424,6 +425,9 @@ public class GameWorld {
         }
         for (Projectile projectile : projectiles) {
             projectile.render(g2d);
+            if (debugMode && projectile instanceof ProximityMine mine) {
+                mine.renderDebug(g2d);
+            }
         }
         for (Tank tank : tanks) {
             tank.render(g2d);

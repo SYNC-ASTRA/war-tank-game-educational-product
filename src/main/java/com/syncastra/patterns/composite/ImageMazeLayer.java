@@ -15,28 +15,77 @@ public class ImageMazeLayer implements MapElement {
 
     private static final int DARK_THRESHOLD = 60;
 
-    private final BufferedImage mapImage;
+    private final BufferedImage styledMapImage;
     private final int width;
     private final int height;
     private final boolean[][] wallGrid;
 
     /**
-     * Construye una capa de laberinto a partir de una imagen PNG.
+     * Construye una capa de laberinto a partir de una imagen PNG, precalculando la matriz O(1)
+     * y generando una textura táctica de suelo + muros con relieve y sombra proyectada.
      *
      * @param mapImage Imagen del laberinto donde los píxeles oscuros representan muros.
      */
     public ImageMazeLayer(BufferedImage mapImage) {
+        BufferedImage source;
         if (mapImage == null) {
-            // Mapa de respaldo vacío de 1280x720 con bordes sólidos
             this.width = 1280;
             this.height = 720;
-            this.mapImage = createFallbackMap(width, height);
+            source = createFallbackMap(width, height);
         } else {
-            this.mapImage = mapImage;
+            source = mapImage;
             this.width = mapImage.getWidth();
             this.height = mapImage.getHeight();
         }
-        this.wallGrid = buildWallGrid(this.mapImage);
+        this.wallGrid = buildWallGrid(source);
+        this.styledMapImage = buildStyledMapImage();
+    }
+
+    private BufferedImage buildStyledMapImage() {
+        BufferedImage styled = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+
+        int floorBase = new Color(216, 212, 202).getRGB();
+        int floorGrid = new Color(202, 198, 187).getRGB();
+        int floorGrain = new Color(209, 205, 194).getRGB();
+        int shadowColor = new Color(166, 162, 152).getRGB();
+        int wallMain = new Color(51, 65, 85).getRGB();
+        int wallHighlight = new Color(100, 116, 139).getRGB();
+        int wallBorder = new Color(15, 23, 42).getRGB();
+
+        // 1. Suelo táctico con losas sutiles de 32x32 y sombra proyectada bajo los muros
+        for (int y = 0; y < height; y++) {
+            boolean gridY = (y % 32 == 0);
+            for (int x = 0; x < width; x++) {
+                if (wallGrid[y][x]) {
+                    boolean topEdge = (y == 0 || !wallGrid[y - 1][x]);
+                    boolean leftEdge = (x == 0 || !wallGrid[y][x - 1]);
+                    boolean bottomEdge = (y == height - 1 || !wallGrid[y + 1][x]);
+                    boolean rightEdge = (x == width - 1 || !wallGrid[y][x + 1]);
+
+                    if (bottomEdge || rightEdge) {
+                        styled.setRGB(x, y, wallBorder);
+                    } else if (topEdge || leftEdge) {
+                        styled.setRGB(x, y, wallHighlight);
+                    } else {
+                        styled.setRGB(x, y, wallMain);
+                    }
+                } else {
+                    // Sombra sutil de 3 px proyectada hacia abajo-derecha por cualquier muro cercano
+                    boolean inShadow = (y >= 3 && x >= 3 && wallGrid[y - 3][x - 3])
+                            || (y >= 2 && x >= 2 && wallGrid[y - 2][x - 2]);
+                    if (inShadow) {
+                        styled.setRGB(x, y, shadowColor);
+                    } else if (gridY || (x % 32 == 0)) {
+                        styled.setRGB(x, y, floorGrid);
+                    } else if (((x * 31 + y * 17) & 15) == 0) {
+                        styled.setRGB(x, y, floorGrain);
+                    } else {
+                        styled.setRGB(x, y, floorBase);
+                    }
+                }
+            }
+        }
+        return styled;
     }
 
     private BufferedImage createFallbackMap(int w, int h) {
@@ -69,7 +118,7 @@ public class ImageMazeLayer implements MapElement {
 
     @Override
     public void render(Graphics2D g2d) {
-        g2d.drawImage(mapImage, 0, 0, null);
+        g2d.drawImage(styledMapImage, 0, 0, null);
     }
 
     @Override

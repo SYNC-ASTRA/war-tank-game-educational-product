@@ -42,6 +42,8 @@ public class Tank {
     private double y;
     private double angle;
     private boolean alive = true;
+    private double trackDistanceAccumulator = 0.0;
+    private static final double TRACK_STAMP_STEP_PX = 9.0;
 
     private TankBaseState baseState;
     private WeaponStrategy weaponStrategy;
@@ -109,6 +111,8 @@ public class Tank {
         if (!alive) {
             return;
         }
+        double prevX = x;
+        double prevY = y;
         double distance = direction * baseState.getMoveSpeedPxPerSec() * deltaSeconds;
         double targetX = x + Math.cos(angle) * distance;
         double targetY = y + Math.sin(angle) * distance;
@@ -125,6 +129,22 @@ public class Tank {
                 y = targetY;
             }
         }
+
+        double moved = Math.hypot(x - prevX, y - prevY);
+        if (moved > 0.01) {
+            trackDistanceAccumulator += moved;
+        }
+    }
+
+    /**
+     * Indica si el tanque recorrió suficiente distancia para estampar una nueva huella de oruga en el piso.
+     */
+    public boolean consumeTrackStampReady() {
+        if (trackDistanceAccumulator >= TRACK_STAMP_STEP_PX) {
+            trackDistanceAccumulator %= TRACK_STAMP_STEP_PX;
+            return true;
+        }
+        return false;
     }
 
     /**

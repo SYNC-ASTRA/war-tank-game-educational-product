@@ -3,6 +3,7 @@ package com.syncastra.core;
 import com.syncastra.domain.ExplosionEffect;
 import com.syncastra.domain.PickupItem;
 import com.syncastra.domain.Tank;
+import com.syncastra.domain.TrackMark;
 import com.syncastra.patterns.command.FireCommand;
 import com.syncastra.patterns.command.InputBinding;
 import com.syncastra.patterns.command.MoveCommand;
@@ -25,8 +26,10 @@ import com.syncastra.patterns.strategy.projectile.Projectile;
 
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -45,6 +48,7 @@ public class GameWorld {
     private static final double SKILL_SPAWN_INTERVAL_SECONDS = 12.0;
     private static final int INITIAL_SKILLS = 4;
     private static final int MAX_ACTIVE_SKILLS = 5;
+    private static final int MAX_TRACK_MARKS = 450;
 
     private final GameSession session;
     private final GameEventBus eventBus;
@@ -61,6 +65,7 @@ public class GameWorld {
     private final List<Projectile> projectiles = new ArrayList<>();
     private final List<PickupItem> pickups = new ArrayList<>();
     private final List<ExplosionEffect> explosions = new ArrayList<>();
+    private final Deque<TrackMark> trackMarks = new ArrayDeque<>();
 
     private double skillSpawnTimer = 0.0;
     private boolean debugMode = false;
@@ -95,6 +100,7 @@ public class GameWorld {
         projectiles.clear();
         pickups.clear();
         explosions.clear();
+        trackMarks.clear();
         controlZone = null;
         skillSpawnTimer = 0.0;
 
@@ -156,8 +162,9 @@ public class GameWorld {
         }
         double dt = Math.min(0.05, Math.max(0.0, deltaSeconds));
 
-        // Actualizar explosiones incluso durante ROUND_OVER para que terminen suavemente
+        // Actualizar explosiones y desvanecimiento de huellas incluso durante ROUND_OVER
         updateExplosions(dt);
+        updateTrackMarks(dt);
 
         if (stateMachine.getCurrentType() != GameStateType.PLAYING) {
             return;
@@ -202,6 +209,13 @@ public class GameWorld {
 
             for (TankCommand cmd : commands) {
                 cmd.execute(tank, dt, map, tanks, projectiles);
+            }
+
+            if (tank.consumeTrackStampReady()) {
+                if (trackMarks.size() >= MAX_TRACK_MARKS) {
+                    trackMarks.removeFirst();
+                }
+                trackMarks.addLast(new TrackMark(tank.getX(), tank.getY(), tank.getAngle()));
             }
         }
     }
@@ -357,6 +371,17 @@ public class GameWorld {
         }
     }
 
+    private void updateTrackMarks(double dt) {
+        Iterator<TrackMark> it = trackMarks.iterator();
+        while (it.hasNext()) {
+            TrackMark mark = it.next();
+            mark.update(dt);
+            if (mark.isExpired()) {
+                it.remove();
+            }
+        }
+    }
+
     /**
      * Transiciona a estado ROUND_OVER y publica el evento correspondiente.
      */
@@ -390,6 +415,10 @@ public class GameWorld {
         if (map != null) {
             map.render(g2d);
         }
+        // Huellas de orugas sobre el piso, debajo de los tanques y objetos
+        for (TrackMark mark : trackMarks) {
+            mark.render(g2d);
+        }
         for (PickupItem item : pickups) {
             item.render(g2d);
         }
@@ -405,6 +434,10 @@ public class GameWorld {
         for (ExplosionEffect fx : explosions) {
             fx.render(g2d);
         }
+    }
+
+    public int getActiveTrackMarkCount() {
+        return trackMarks.size();
     }
 
     public void toggleDebugMode() {

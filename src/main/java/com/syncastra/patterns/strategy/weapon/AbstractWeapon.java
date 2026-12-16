@@ -1,0 +1,116 @@
+package com.syncastra.patterns.strategy.weapon;
+
+import com.syncastra.assets.AssetManager;
+import com.syncastra.domain.Tank;
+import com.syncastra.patterns.observer.GameEvent;
+import com.syncastra.patterns.observer.GameEventBus;
+import com.syncastra.patterns.observer.GameEventType;
+import com.syncastra.patterns.strategy.projectile.Projectile;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Plantilla base (<b>Template Method</b>) que comparte el enfriamiento, validación de límite
+ * de proyectiles y renderizado para todas las estrategias de armas.
+ */
+public abstract class AbstractWeapon implements WeaponStrategy {
+
+    protected final String weaponCode;
+    protected final String displayName;
+    protected final double cooldownSeconds;
+    protected final int maxActiveProjectiles;
+    protected double cooldownRemaining = 0.0;
+
+    protected AbstractWeapon(String weaponCode, String displayName, double cooldownSeconds, int maxActiveProjectiles) {
+        this.weaponCode = weaponCode;
+        this.displayName = displayName;
+        this.cooldownSeconds = cooldownSeconds;
+        this.maxActiveProjectiles = maxActiveProjectiles;
+    }
+
+    @Override
+    public String getWeaponCode() {
+        return weaponCode;
+    }
+
+    @Override
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    @Override
+    public void update(double deltaSeconds) {
+        if (cooldownRemaining > 0.0) {
+            cooldownRemaining = Math.max(0.0, cooldownRemaining - deltaSeconds);
+        }
+    }
+
+    @Override
+    public final List<Projectile> fire(Tank owner, List<Projectile> activeProjectiles, GameEventBus eventBus) {
+        if (cooldownRemaining > 0.0 || activeProjectiles.size() >= maxActiveProjectiles) {
+            if (activeProjectiles.size() >= maxActiveProjectiles && cooldownRemaining <= 0.0 && eventBus != null) {
+                cooldownRemaining = 0.25;
+                eventBus.publish(GameEvent.of(
+                        GameEventType.WEAPON_RECHARGE_DENIED,
+                        "Strategy",
+                        getClass().getSimpleName(),
+                        owner.getName() + " alcanzó el límite de proyectiles con " + displayName,
+                        weaponCode
+                ));
+            }
+            return Collections.emptyList();
+        }
+
+        List<Projectile> spawned = createProjectiles(owner);
+        if (!spawned.isEmpty()) {
+            cooldownRemaining = cooldownSeconds;
+            if (eventBus != null) {
+                eventBus.publish(GameEvent.of(
+                        GameEventType.PROJECTILE_FIRED,
+                        "Strategy",
+                        getClass().getSimpleName(),
+                        owner.getName() + " disparó " + displayName,
+                        weaponCode
+                ));
+            }
+        }
+        return spawned;
+    }
+
+    /**
+     * Método fábrica interno que cada arma concreta implementa para instanciar sus proyectiles.
+     */
+    protected abstract List<Projectile> createProjectiles(Tank owner);
+
+    /**
+     * Devuelve el sprite actual de la torreta recoloreado.
+     */
+    protected abstract BufferedImage getCurrentSprite(Color cannonColor, boolean hasActiveProjectiles);
+
+    @Override
+    public void render(Graphics2D g2d, Color cannonColor, int renderSize, boolean hasActiveProjectiles) {
+        BufferedImage sprite = getCurrentSprite(cannonColor, hasActiveProjectiles);
+        if (sprite == null) {
+            return;
+        }
+        // Los nuevos sprites pixel-art de cañón están centrados en su pivote de 128x128 (desplazamiento ligero hacia el frente)
+        int offsetX = Math.round(renderSize * 0.08f);
+        g2d.drawImage(sprite, -renderSize / 2 + offsetX, -renderSize / 2, renderSize, renderSize, null);
+    }
+
+    @Override
+    public double getCooldownProgress() {
+        if (cooldownSeconds <= 0.0) {
+            return 1.0;
+        }
+        return 1.0 - Math.min(1.0, cooldownRemaining / cooldownSeconds);
+    }
+
+    protected BufferedImage getStaticTintedSprite(String assetKey, Color cannonColor) {
+        return AssetManager.getInstance().getTintedSprite(assetKey, cannonColor);
+    }
+}

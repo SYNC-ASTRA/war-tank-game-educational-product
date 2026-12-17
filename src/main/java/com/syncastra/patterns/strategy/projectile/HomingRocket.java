@@ -8,29 +8,33 @@ import com.syncastra.patterns.composite.GameMap;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.image.BufferedImage;
+import java.util.Collections;
 import java.util.List;
 
 /**
- * Nuevo proyectil: <b>Cohete Perseguidor Automático (Homing Rocket)</b>.
+ * Nuevo proyectil: <b>Cohete Perseguidor Automático (Homing Rocket)</b> con navegación <b>A*</b>.
  *
- * <p>Detecta automáticamente al tanque enemigo más cercano, ajusta continuamente su trayectoria
- * para perseguirlo (esquivando muros al vuelo) y emite un rastro de humo difuminado que mezcla
- * el <b>color de la base</b> en un extremo con el <b>color del cañón</b> del tanque perseguido en el otro.
+ * <p>Usa el {@code TerrainAnalyzer} pre-calculado del laberinto para <b>esquivar muros y doblar
+ * esquinas</b> persiguiendo al enemigo más cercano, mientras emite un rastro de humo difuminado
+ * que mezcla el <b>color de la base</b> y el <b>color del cañón</b> del tanque perseguido.
  */
 public class HomingRocket extends AbstractProjectile {
 
     private static final double SPEED_PX_SEC = 215.0;
-    private static final double MAX_TURN_RATE_RAD_SEC = 3.2;
+    private static final double MAX_TURN_RATE_RAD_SEC = 5.6;
     private static final int RENDER_SIZE = 28;
-    private static final double SMOKE_INTERVAL_SECONDS = 0.035;
+    private static final double SMOKE_INTERVAL_SECONDS = 0.032;
 
     private final SpriteAnimation animation;
     private Tank lockedTarget;
+    private List<Point> navPath = Collections.emptyList();
+    private double repathTimer = 0.0;
     private double smokeTimer = 0.0;
 
     public HomingRocket(double x, double y, double angle, Tank owner) {
-        super(x, y, angle, SPEED_PX_SEC, 115, 7.5, 48.0, 6.0, owner);
+        super(x, y, angle, SPEED_PX_SEC, 115, 8.5, 48.0, 6.0, owner);
         this.animation = new SpriteAnimation(
                 AssetManager.getInstance().getSpriteSheet(AssetManager.SHEET_ROCKET),
                 0.055,
@@ -39,30 +43,53 @@ public class HomingRocket extends AbstractProjectile {
     }
 
     /**
-     * Actualiza la selección del objetivo más cercano y gira el cohete hacia él, generando
-     * humo difuminado con los colores del tanque perseguido.
+     * Actualiza la fijación del objetivo más cercano, calcula ruta A* esquivando muros
+     * y genera humo difuminado con los colores del tanque perseguido.
      */
     public void updateHoming(double deltaSeconds, GameMap map, List<Tank> allTanks, List<SmokeParticle> smokeOut) {
         if (expired) {
             return;
         }
 
-        // Adquirir o refrescar el enemigo vivo más cercano
         lockedTarget = findNearestEnemy(allTanks);
 
         if (lockedTarget != null) {
-            double desiredAngle = Math.atan2(lockedTarget.getY() - y, lockedTarget.getX() - x);
+            double aimX = lockedTarget.getX();
+            double aimY = lockedTarget.getY();
 
-            // Evasión ligera de muros frontales para rodear esquinas al perseguir
-            double probeX = x + Math.cos(angle) * 34.0;
-            double probeY = y + Math.sin(angle) * 34.0;
-            if (map != null && map.isWall(probeX, probeY)) {
-                boolean leftClear = !map.isWall(x + Math.cos(angle - 0.85) * 34.0, y + Math.sin(angle - 0.85) * 34.0);
-                boolean rightClear = !map.isWall(x + Math.cos(angle + 0.85) * 34.0, y + Math.sin(angle + 0.85) * 34.0);
+            // Si no hay línea de visión directa, seguir el camino A* pre-analizado para esquivar muros
+            if (map != null && !map.hasLineOfSight(x, y, aimX, aimY)) {
+                repathTimer -= deltaSeconds;
+                if (repathTimer <= 0.0 || navPath.isEmpty()) {
+                    navPath = new java.util.ArrayList<>(
+                            map.getTerrainAnalyzer().findRocketPath(x, y, aimX, aimY)
+                    );
+                    repathTimer = 0.16;
+                }
+                while (navPath.size() > 1 && map.hasLineOfSight(x, y, navPath.get(1).x, navPath.get(1).y)) {
+                    navPath.remove(0);
+                }
+                while (!navPath.isEmpty() && Math.hypot(navPath.get(0).x - x, navPath.get(0).y - y) < 20.0) {
+                    navPath.remove(0);
+                }
+                if (!navPath.isEmpty()) {
+                    aimX = navPath.get(0).x;
+                    aimY = navPath.get(0).y;
+                }
+            } else {
+                navPath = Collections.emptyList();
+            }
+
+            double desiredAngle = Math.atan2(aimY - y, aimX - x);
+
+            // Evasión reactiva extra si un muro queda muy cerca del morro durante un giro cerrado
+            if (map != null && map.isWall(x + Math.cos(angle) * 26.0, y + Math.sin(angle) * 26.0)) {
+                boolean leftClear = !map.isWall(x + Math.cos(angle - 0.9) * 32.0, y + Math.sin(angle - 0.9) * 32.0);
+                boolean rightClear = !map.isWall(x + Math.cos(angle + 0.9) * 32.0, y + Math.sin(angle + 0.9) * 32.0);
                 if (leftClear && !rightClear) {
-                    desiredAngle = angle - 1.2;
+                    desiredAngle = angle - 1.3;
                 } else if (rightClear && !leftClear) {
-                    desiredAngle = angle + 1.2;
+                    desiredAngle = angle + 1.3;
                 }
             }
 

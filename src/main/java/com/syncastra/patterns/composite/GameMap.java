@@ -2,6 +2,7 @@ package com.syncastra.patterns.composite;
 
 import com.syncastra.assets.AssetManager;
 import com.syncastra.domain.Tank;
+import com.syncastra.patterns.strategy.ai.TerrainAnalyzer;
 
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -23,6 +24,7 @@ public class GameMap {
     private final MapGroup rootGroup;
     private final MapGroup dynamicElementsGroup;
     private final Random random;
+    private final TerrainAnalyzer terrainAnalyzer;
     private int topologyVersion = 0;
 
     public GameMap(int mapNumber, Random random) {
@@ -49,6 +51,7 @@ public class GameMap {
         this.dynamicElementsGroup = new MapGroup("DynamicElements");
         this.rootGroup.add(baseLayer);
         this.rootGroup.add(dynamicElementsGroup);
+        this.terrainAnalyzer = new TerrainAnalyzer(this);
     }
 
     /**
@@ -62,6 +65,14 @@ public class GameMap {
         this.dynamicElementsGroup = new MapGroup("DynamicElements");
         this.rootGroup.add(baseLayer);
         this.rootGroup.add(dynamicElementsGroup);
+        this.terrainAnalyzer = new TerrainAnalyzer(this);
+    }
+
+    /**
+     * Devuelve el analizador de terreno pre-calculado (campo de distancias + A*) compartido por IA y cohetes.
+     */
+    public TerrainAnalyzer getTerrainAnalyzer() {
+        return terrainAnalyzer;
     }
 
     /**
@@ -133,6 +144,8 @@ public class GameMap {
                 dynamicElementsGroup.add(new DestructibleWallElement(p.x, p.y, blockSize, 90));
             }
         }
+        topologyVersion++;
+        terrainAnalyzer.analyzeTerrain();
     }
 
     public boolean isWall(double x, double y) {

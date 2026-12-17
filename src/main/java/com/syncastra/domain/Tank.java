@@ -44,6 +44,7 @@ public class Tank {
     private double angle;
     private boolean alive = true;
     private boolean movedThisTick = false;
+    private boolean movingAudioFlag = false;
     private double exhaustTimer = 0.0;
     private double trackDistanceAccumulator = 0.0;
     private static final double TRACK_STAMP_STEP_PX = 9.0;
@@ -174,6 +175,7 @@ public class Tank {
 
         if (canOccupyPose(x, y, candidateAngle, map, allTanks)) {
             this.angle = candidateAngle;
+            movingAudioFlag = true;
             return;
         }
 
@@ -226,8 +228,18 @@ public class Tank {
         double moved = Math.hypot(x - prevX, y - prevY);
         if (moved > 0.01) {
             movedThisTick = true;
+            movingAudioFlag = true;
             trackDistanceAccumulator += moved;
         }
+    }
+
+    /**
+     * Indica si el tanque se movió o giró en el último frame (para el audio continuo de orugas).
+     */
+    public boolean consumeMovingAudioFlag() {
+        boolean val = movingAudioFlag;
+        movingAudioFlag = false;
+        return val;
     }
 
     /**

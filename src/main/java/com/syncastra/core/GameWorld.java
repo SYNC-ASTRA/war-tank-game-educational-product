@@ -353,12 +353,15 @@ public class GameWorld {
 
     private void triggerSplashExplosion(Projectile projectile) {
         explosions.add(new ExplosionEffect(projectile.getX(), projectile.getY(), 104));
+        String explosionKind = (projectile instanceof com.syncastra.patterns.strategy.projectile.GuidedRocket
+                || projectile instanceof HomingRocket) ? "ROCKET" : "MINE";
         eventBus.publish(GameEvent.of(
                 GameEventType.PROJECTILE_EXPLODED,
                 "Observer",
                 projectile.getClass().getSimpleName(),
                 "Explosión de " + projectile.getClass().getSimpleName() + " en ("
-                        + (int) projectile.getX() + ", " + (int) projectile.getY() + ")"
+                        + (int) projectile.getX() + ", " + (int) projectile.getY() + ")",
+                explosionKind
         ));
         double radius = Math.max(projectile.getSplashRadius(), 36.0);
         for (Tank tank : tanks) {

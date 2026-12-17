@@ -43,6 +43,7 @@ public final class SoundManager {
 
     private final Map<String, Clip> musicClips = new ConcurrentHashMap<>();
     private final Map<String, ClipPool> sfxPools = new ConcurrentHashMap<>();
+    private final Map<Integer, Clip> movementLoops = new ConcurrentHashMap<>();
     private final Map<String, Float> baseMultipliers = new ConcurrentHashMap<>();
 
     private float musicVolume = 0.6f;
@@ -70,7 +71,9 @@ public final class SoundManager {
         loadMusicClip(MUSIC_VICTORY, "/assets/sounds/music_victory.wav", 0.75f);
 
         // Pools polifónicos para efectos concurrentes e independientes entre ambos jugadores
-        loadSfxPool(SFX_TANK_MOVE, "/assets/sounds/sfx_tank_move.wav", 0.15f, 2);
+        loadSfxPool(SFX_TANK_MOVE, "/assets/sounds/sfx_tank_move.wav", 0.20f, 2);
+        loadMovementLoop(1, "/assets/sounds/sfx_tank_move.wav", 0.22f);
+        loadMovementLoop(2, "/assets/sounds/sfx_tank_move.wav", 0.22f);
         loadSfxPool(SFX_SHOT_DEFAULT, "/assets/sounds/sfx_shot_default.wav", 0.85f, 6);
         loadSfxPool(SFX_SHOT_SHOTGUN, "/assets/sounds/sfx_shot_shotgun.wav", 0.85f, 4);
         loadSfxPool(SFX_SHOT_LASER, "/assets/sounds/sfx_shot_laser.wav", 0.95f, 8);
@@ -96,6 +99,21 @@ public final class SoundManager {
             applyGain(clip, musicVolume * multiplier);
         } catch (Exception e) {
             System.err.println("[SoundManager] Audio musical no disponible para " + key + ": " + e.getMessage());
+        }
+    }
+
+    private void loadMovementLoop(int playerId, String path, float multiplier) {
+        URL url = getClass().getResource(path);
+        if (url == null) {
+            return;
+        }
+        try (AudioInputStream stream = AudioSystem.getAudioInputStream(url)) {
+            Clip clip = AudioSystem.getClip();
+            clip.open(stream);
+            applyGain(clip, sfxVolume * multiplier);
+            movementLoops.put(playerId, clip);
+        } catch (Exception e) {
+            System.err.println("[SoundManager] Loop de movimiento no disponible para J" + playerId + ": " + e.getMessage());
         }
     }
 
@@ -165,6 +183,67 @@ public final class SoundManager {
     }
 
     /**
+     * Detiene inmediatamente todas las instancias activas de un efecto en el pool.
+     * Se usa por ejemplo para cortar el sonido largo del cohete en el instante exacto en que explota.
+     *
+     * @param key Clave del efecto a detener.
+     */
+    public void stopSfx(String key) {
+        ClipPool pool = sfxPools.get(key);
+        if (pool == null) {
+            return;
+        }
+        for (Clip clip : pool.clips) {
+            try {
+                if (clip.isRunning()) {
+                    clip.stop();
+                    clip.setFramePosition(0);
+                }
+            } catch (Exception ignored) {
+                // Ignorar errores de hardware de audio
+            }
+        }
+    }
+
+    /**
+     * Activa o detiene el sonido continuo de motor/orugas para un jugador específico (1 o 2).
+     */
+    public void setPlayerMovementSound(int playerId, boolean moving) {
+        Clip clip = movementLoops.get(playerId);
+        if (clip == null) {
+            return;
+        }
+        try {
+            if (moving && !muted) {
+                if (!clip.isRunning()) {
+                    clip.setFramePosition(0);
+                    clip.loop(Clip.LOOP_CONTINUOUSLY);
+                }
+            } else {
+                if (clip.isRunning()) {
+                    clip.stop();
+                }
+            }
+        } catch (Exception ignored) {
+            // Proteger el game loop
+        }
+    }
+
+    /**
+     * Detiene todos los sonidos de movimiento de motores (al pausar, terminar ronda o volver al menú).
+     */
+    public void stopAllMovementSounds() {
+        for (Clip clip : movementLoops.values()) {
+            try {
+                if (clip.isRunning()) {
+                    clip.stop();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /**
      * Inicia en bucle una pista musical, deteniendo la pista anterior si era distinta.
      */
     public void playMusic(String musicKey) {
@@ -204,12 +283,16 @@ public final class SoundManager {
                 applyGain(clip, sfxVolume * mult);
             }
         }
+        for (Clip moveClip : movementLoops.values()) {
+            applyGain(moveClip, sfxVolume * 0.22f);
+        }
     }
 
     public void setMuted(boolean muted) {
         this.muted = muted;
         if (muted) {
             stopMusic();
+            stopAllMovementSounds();
         } else if (activeMusic != null && !activeMusic.isRunning()) {
             activeMusic.loop(Clip.LOOP_CONTINUOUSLY);
         }

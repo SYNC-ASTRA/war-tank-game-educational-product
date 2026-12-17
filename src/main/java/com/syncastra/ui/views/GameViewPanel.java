@@ -228,6 +228,7 @@ public class GameViewPanel extends JPanel {
             gameTimer.stop();
         }
         pressedKeys.clear();
+        SoundManager.getInstance().stopAllMovementSounds();
     }
 
     private void onTick() {
@@ -236,6 +237,7 @@ public class GameViewPanel extends JPanel {
         lastFrameNanos = now;
 
         world.update(deltaSeconds, pressedKeys);
+        updatePlayerMovementAudio();
         canvas.repaint();
 
         GameStateType currentType = world.getStateMachine().getCurrentType();
@@ -256,6 +258,27 @@ public class GameViewPanel extends JPanel {
                 inspectorPanel.refresh(world);
             }
         }
+    }
+
+    private void updatePlayerMovementAudio() {
+        if (world.getStateMachine().getCurrentType() != GameStateType.PLAYING) {
+            SoundManager.getInstance().stopAllMovementSounds();
+            return;
+        }
+        boolean p1Moving = false;
+        boolean p2Moving = false;
+        for (Tank tank : world.getTanks()) {
+            if (!tank.isBot() && tank.isAlive()) {
+                boolean moved = tank.consumeMovingAudioFlag();
+                if (tank.getPlayerId() == 1) {
+                    p1Moving = moved;
+                } else if (tank.getPlayerId() == 2) {
+                    p2Moving = moved;
+                }
+            }
+        }
+        SoundManager.getInstance().setPlayerMovementSound(1, p1Moving);
+        SoundManager.getInstance().setPlayerMovementSound(2, p2Moving);
     }
 
     private void togglePause() {

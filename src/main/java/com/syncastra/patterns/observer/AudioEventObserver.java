@@ -27,7 +27,19 @@ public class AudioEventObserver implements GameEventListener {
             case WEAPON_RECHARGE_DENIED -> soundManager.playSfx(SoundManager.SFX_SHOT_RECHARGE);
             case MINE_DEPLOYED -> soundManager.playSfx(SoundManager.SFX_SKILL_WEAPON);
             case TANK_DAMAGED -> soundManager.playSfx(SoundManager.SFX_DAMAGE);
-            case TANK_DESTROYED, WALL_DESTROYED, PROJECTILE_EXPLODED -> soundManager.playSfx(SoundManager.SFX_EXPLOSION);
+            case PROJECTILE_EXPLODED -> {
+                // Si el proyectil que explotó era un cohete (manual o perseguidor), cortar su sonido largo de vuelo
+                if ("ROCKET".equals(event.payload())) {
+                    soundManager.stopSfx(SoundManager.SFX_SHOT_ROCKET);
+                }
+                soundManager.playSfx(SoundManager.SFX_EXPLOSION);
+            }
+            case TANK_DESTROYED, WALL_DESTROYED -> soundManager.playSfx(SoundManager.SFX_EXPLOSION);
+            case GAME_STATE_CHANGED -> {
+                if (event.payload() != com.syncastra.patterns.state.game.GameStateType.PLAYING) {
+                    soundManager.stopAllMovementSounds();
+                }
+            }
             case BASE_STATE_CHANGED -> soundManager.playSfx(SoundManager.SFX_SKILL_ARMOR);
             case WEAPON_CHANGED -> soundManager.playSfx(SoundManager.SFX_SKILL_WEAPON);
             default -> {

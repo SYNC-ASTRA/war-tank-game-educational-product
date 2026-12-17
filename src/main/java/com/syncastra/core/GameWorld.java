@@ -2,6 +2,7 @@ package com.syncastra.core;
 
 import com.syncastra.domain.ExplosionEffect;
 import com.syncastra.domain.PickupItem;
+import com.syncastra.domain.SmokeParticle;
 import com.syncastra.domain.Tank;
 import com.syncastra.domain.TrackMark;
 import com.syncastra.patterns.command.FireCommand;
@@ -22,6 +23,7 @@ import com.syncastra.patterns.observer.GameEventType;
 import com.syncastra.patterns.state.game.GameStateMachine;
 import com.syncastra.patterns.state.game.GameStateType;
 import com.syncastra.patterns.strategy.ai.TankAiStrategy;
+import com.syncastra.patterns.strategy.projectile.HomingRocket;
 import com.syncastra.patterns.strategy.projectile.Projectile;
 import com.syncastra.patterns.strategy.projectile.ProximityMine;
 
@@ -50,6 +52,7 @@ public class GameWorld {
     private static final int INITIAL_SKILLS = 4;
     private static final int MAX_ACTIVE_SKILLS = 5;
     private static final int MAX_TRACK_MARKS = 450;
+    private static final int MAX_SMOKE_PARTICLES = 360;
 
     private final GameSession session;
     private final GameEventBus eventBus;
@@ -67,6 +70,7 @@ public class GameWorld {
     private final List<PickupItem> pickups = new ArrayList<>();
     private final List<ExplosionEffect> explosions = new ArrayList<>();
     private final Deque<TrackMark> trackMarks = new ArrayDeque<>();
+    private final Deque<SmokeParticle> smokeParticles = new ArrayDeque<>();
 
     private double skillSpawnTimer = 0.0;
     private boolean debugMode = false;
@@ -102,6 +106,7 @@ public class GameWorld {
         pickups.clear();
         explosions.clear();
         trackMarks.clear();
+        smokeParticles.clear();
         controlZone = null;
         skillSpawnTimer = 0.0;
 
@@ -163,9 +168,10 @@ public class GameWorld {
         }
         double dt = Math.min(0.05, Math.max(0.0, deltaSeconds));
 
-        // Actualizar explosiones y desvanecimiento de huellas incluso durante ROUND_OVER
+        // Actualizar explosiones, huellas y partículas de humo incluso durante ROUND_OVER
         updateExplosions(dt);
         updateTrackMarks(dt);
+        updateSmokeParticles(dt);
 
         if (stateMachine.getCurrentType() != GameStateType.PLAYING) {
             return;
@@ -176,9 +182,13 @@ public class GameWorld {
             processTankControls(dt, pressedKeys);
         }
 
-        // 2. Actualizar enfriamientos de armas y proyectiles
+        // 2. Actualizar enfriamientos de armas, humo del motor y proyectiles
         for (Tank tank : tanks) {
             tank.updateWeapon(dt);
+            SmokeParticle exhaust = tank.pollEngineExhaust();
+            if (exhaust != null) {
+                addSmokeParticle(exhaust);
+            }
         }
         updateProjectiles(dt);
 
@@ -245,10 +255,14 @@ public class GameWorld {
     }
 
     private void updateProjectiles(double dt) {
+        List<SmokeParticle> rocketSmoke = new ArrayList<>();
         Iterator<Projectile> iterator = projectiles.iterator();
         while (iterator.hasNext()) {
             Projectile projectile = iterator.next();
             boolean wasExpired = projectile.isExpired();
+            if (projectile instanceof HomingRocket homing) {
+                homing.updateHoming(dt, map, tanks, rocketSmoke);
+            }
             projectile.update(dt, map);
 
             if (projectile.consumeWallDestroyedFlag()) {
@@ -293,6 +307,10 @@ public class GameWorld {
             }
         }
 
+        for (SmokeParticle puff : rocketSmoke) {
+            addSmokeParticle(puff);
+        }
+
         for (Tank tank : tanks) {
             tank.pruneExpiredProjectiles();
         }
@@ -310,6 +328,10 @@ public class GameWorld {
         double radius = Math.max(projectile.getSplashRadius(), 36.0);
         for (Tank tank : tanks) {
             if (!tank.isAlive()) {
+                continue;
+            }
+            // Sin daño en área a aliados del mismo equipo
+            if (projectile.getOwner() != null && tank != projectile.getOwner() && projectile.getOwner().isAllyOf(tank)) {
                 continue;
             }
             double dist = Math.hypot(tank.getX() - projectile.getX(), tank.getY() - projectile.getY());
@@ -384,6 +406,27 @@ public class GameWorld {
         }
     }
 
+    private void updateSmokeParticles(double dt) {
+        Iterator<SmokeParticle> it = smokeParticles.iterator();
+        while (it.hasNext()) {
+            SmokeParticle puff = it.next();
+            puff.update(dt);
+            if (puff.isExpired()) {
+                it.remove();
+            }
+        }
+    }
+
+    public void addSmokeParticle(SmokeParticle puff) {
+        if (puff == null) {
+            return;
+        }
+        if (smokeParticles.size() >= MAX_SMOKE_PARTICLES) {
+            smokeParticles.removeFirst();
+        }
+        smokeParticles.addLast(puff);
+    }
+
     /**
      * Transiciona a estado ROUND_OVER y publica el evento correspondiente.
      */
@@ -424,6 +467,10 @@ public class GameWorld {
         for (PickupItem item : pickups) {
             item.render(g2d);
         }
+        // Partículas de humo (escape de motores y estela bicolor de cohetes perseguidores)
+        for (SmokeParticle puff : smokeParticles) {
+            puff.render(g2d);
+        }
         for (Projectile projectile : projectiles) {
             projectile.render(g2d);
             if (debugMode && projectile instanceof ProximityMine mine) {
@@ -443,6 +490,10 @@ public class GameWorld {
 
     public int getActiveTrackMarkCount() {
         return trackMarks.size();
+    }
+
+    public int getActiveSmokeCount() {
+        return smokeParticles.size();
     }
 
     public void toggleDebugMode() {

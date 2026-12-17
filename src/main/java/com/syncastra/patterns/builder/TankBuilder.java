@@ -22,6 +22,7 @@ import java.awt.Color;
 public class TankBuilder {
 
     private int playerId = 1;
+    private int teamId = 0;
     private String name = "Jugador";
     private double x = 100.0;
     private double y = 100.0;
@@ -49,6 +50,11 @@ public class TankBuilder {
 
     public TankBuilder withPlayerId(int playerId) {
         this.playerId = playerId;
+        return this;
+    }
+
+    public TankBuilder withTeamId(int teamId) {
+        this.teamId = teamId;
         return this;
     }
 
@@ -110,6 +116,7 @@ public class TankBuilder {
     public Tank build() {
         Tank tank = new Tank(
                 playerId,
+                teamId,
                 name,
                 x,
                 y,

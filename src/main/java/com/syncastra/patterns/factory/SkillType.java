@@ -8,5 +8,6 @@ public enum SkillType {
     SHOTGUN,
     LASER,
     ROCKET,
+    HOMING_ROCKET,
     MINE
 }

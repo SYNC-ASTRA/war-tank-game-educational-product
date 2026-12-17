@@ -3,11 +3,15 @@ package com.syncastra.patterns.factory;
 import com.syncastra.assets.AssetManager;
 import com.syncastra.domain.Tank;
 import com.syncastra.patterns.state.tank.ArmoredBaseState;
+import com.syncastra.patterns.strategy.weapon.HomingRocketCannon;
 import com.syncastra.patterns.strategy.weapon.LaserCannon;
 import com.syncastra.patterns.strategy.weapon.MineDispenser;
 import com.syncastra.patterns.strategy.weapon.RocketCannon;
 import com.syncastra.patterns.strategy.weapon.ShotgunCannon;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -36,11 +40,12 @@ public class WeightedSkillFactory implements SkillCreator {
 
     public WeightedSkillFactory(Random random) {
         this.random = random != null ? random : new Random();
-        register(SkillType.ARMOR, ArmorSkill::new, 10);    // Común
-        register(SkillType.SHOTGUN, ShotgunSkill::new, 8); // Frecuente
-        register(SkillType.MINE, MineSkill::new, 7);       // Nueva habilidad táctica
-        register(SkillType.LASER, LaserSkill::new, 4);     // Rara
-        register(SkillType.ROCKET, RocketSkill::new, 3);   // Muy rara
+        register(SkillType.ARMOR, ArmorSkill::new, 10);              // Común
+        register(SkillType.SHOTGUN, ShotgunSkill::new, 8);           // Frecuente
+        register(SkillType.MINE, MineSkill::new, 7);                 // Táctica
+        register(SkillType.LASER, LaserSkill::new, 5);               // Rara
+        register(SkillType.ROCKET, RocketSkill::new, 4);             // Cohete teledirigido manual
+        register(SkillType.HOMING_ROCKET, HomingRocketSkill::new, 4);// Cohete perseguidor automático
     }
 
     /**
@@ -103,9 +108,43 @@ public class WeightedSkillFactory implements SkillCreator {
 
     public static final class RocketSkill implements SkillEffect {
         @Override public SkillType getType() { return SkillType.ROCKET; }
-        @Override public String getDisplayName() { return "Cohete Teledirigido"; }
+        @Override public String getDisplayName() { return "Cohete Manual"; }
         @Override public BufferedImage getIcon() { return AssetManager.getInstance().getSprite(AssetManager.SKILL_ROCKET); }
         @Override public void applyTo(Tank tank) { tank.equipWeapon(new RocketCannon()); }
+    }
+
+    public static final class HomingRocketSkill implements SkillEffect {
+        private static BufferedImage cachedIcon;
+
+        @Override public SkillType getType() { return SkillType.HOMING_ROCKET; }
+        @Override public String getDisplayName() { return "Cohete Perseguidor"; }
+
+        @Override
+        public BufferedImage getIcon() {
+            if (cachedIcon == null) {
+                BufferedImage base = AssetManager.getInstance().getSprite(AssetManager.SKILL_ROCKET);
+                if (base != null) {
+                    BufferedImage copy = new BufferedImage(base.getWidth(), base.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                    Graphics2D g = copy.createGraphics();
+                    g.drawImage(base, 0, 0, null);
+                    // Mira de fijación cian para distinguirlo visualmente del cohete manual
+                    g.setColor(new Color(56, 189, 248, 225));
+                    g.setStroke(new BasicStroke(6f));
+                    int w = base.getWidth();
+                    int h = base.getHeight();
+                    g.drawOval(w / 4, h / 4, w / 2, h / 2);
+                    g.drawLine(w / 2, 10, w / 2, h / 4 + 6);
+                    g.drawLine(w / 2, h - 10, w / 2, (3 * h) / 4 - 6);
+                    g.drawLine(10, h / 2, w / 4 + 6, h / 2);
+                    g.drawLine(w - 10, h / 2, (3 * w) / 4 - 6, h / 2);
+                    g.dispose();
+                    cachedIcon = copy;
+                }
+            }
+            return cachedIcon;
+        }
+
+        @Override public void applyTo(Tank tank) { tank.equipWeapon(new HomingRocketCannon()); }
     }
 
     public static final class MineSkill implements SkillEffect {

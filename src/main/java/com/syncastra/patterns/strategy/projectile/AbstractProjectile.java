@@ -119,6 +119,10 @@ public abstract class AbstractProjectile implements Projectile {
         if (tank == owner && !armedForOwner) {
             return false;
         }
+        // Sin fuego amigo entre compañeros de un mismo equipo (teamId > 0)
+        if (owner != null && tank != owner && owner.isAllyOf(tank)) {
+            return false;
+        }
         // Colisión precisa contra la silueta orientada completa del tanque (chasis + cañón)
         return tank.containsPoint(x, y, collisionRadius);
     }

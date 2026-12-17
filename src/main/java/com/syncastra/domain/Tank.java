@@ -32,6 +32,7 @@ public class Tank {
     public static final double COLLISION_RADIUS = 20.0;
 
     private final int playerId;
+    private final int teamId; // 0 = Todos contra todos (FFA), 1 = Equipo Rojo, 2 = Equipo Azul
     private final String name;
     private final Color baseColor;
     private final Color cannonColor;
@@ -42,6 +43,8 @@ public class Tank {
     private double y;
     private double angle;
     private boolean alive = true;
+    private boolean movedThisTick = false;
+    private double exhaustTimer = 0.0;
     private double trackDistanceAccumulator = 0.0;
     private static final double TRACK_STAMP_STEP_PX = 9.0;
 
@@ -62,7 +65,25 @@ public class Tank {
             WeaponStrategy initialWeapon,
             GameEventBus eventBus
     ) {
+        this(playerId, 0, name, startX, startY, startAngle, baseColor, cannonColor, bot, initialBaseState, initialWeapon, eventBus);
+    }
+
+    public Tank(
+            int playerId,
+            int teamId,
+            String name,
+            double startX,
+            double startY,
+            double startAngle,
+            Color baseColor,
+            Color cannonColor,
+            boolean bot,
+            TankBaseState initialBaseState,
+            WeaponStrategy initialWeapon,
+            GameEventBus eventBus
+    ) {
         this.playerId = playerId;
+        this.teamId = teamId;
         this.name = name;
         this.x = startX;
         this.y = startY;
@@ -76,12 +97,51 @@ public class Tank {
     }
 
     /**
-     * Actualiza el enfriamiento/animación del arma del tanque.
+     * Indica si otro tanque pertenece al mismo equipo (evita fuego amigo y fijación de IA aliada).
+     */
+    public boolean isAllyOf(Tank other) {
+        if (other == null || other == this) {
+            return true;
+        }
+        return this.teamId > 0 && this.teamId == other.teamId;
+    }
+
+    /**
+     * Actualiza el enfriamiento/animación del arma del tanque y el temporizador del humo de escape.
      */
     public void updateWeapon(double deltaSeconds) {
         if (weaponStrategy != null) {
             weaponStrategy.update(deltaSeconds);
         }
+        exhaustTimer += deltaSeconds;
+    }
+
+    /**
+     * Genera una partícula de humo de escape en la parte trasera del tanque cuando corresponde,
+     * dando sensación de motor encendido (más denso al avanzar, suave en reposo).
+     */
+    public SmokeParticle pollEngineExhaust() {
+        if (!alive) {
+            movedThisTick = false;
+            return null;
+        }
+        double interval = movedThisTick ? 0.085 : 0.28;
+        if (exhaustTimer < interval) {
+            movedThisTick = false;
+            return null;
+        }
+        exhaustTimer = 0.0;
+        boolean wasMoving = movedThisTick;
+        movedThisTick = false;
+
+        // Parte trasera del chasis (alternando levemente entre tubo de escape izquierdo y derecho)
+        double rearDist = baseState.getHullHalfLength() + 3.0;
+        double lateral = (Math.random() < 0.5 ? -8.0 : 8.0);
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        double ex = x - rearDist * cos - lateral * sin;
+        double ey = y - rearDist * sin + lateral * cos;
+        return SmokeParticle.createEngineExhaust(ex, ey, angle, wasMoving);
     }
 
     /**
@@ -164,6 +224,7 @@ public class Tank {
 
         double moved = Math.hypot(x - prevX, y - prevY);
         if (moved > 0.01) {
+            movedThisTick = true;
             trackDistanceAccumulator += moved;
         }
     }
@@ -519,6 +580,7 @@ public class Tank {
     }
 
     public int getPlayerId() { return playerId; }
+    public int getTeamId() { return teamId; }
     public String getName() { return name; }
     public Color getBaseColor() { return baseColor; }
     public Color getCannonColor() { return cannonColor; }

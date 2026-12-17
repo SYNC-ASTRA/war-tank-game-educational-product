@@ -40,7 +40,7 @@ public class AudioEventObserver implements GameEventListener {
         switch (weaponCode) {
             case "SHOTGUN" -> soundManager.playSfx(SoundManager.SFX_SHOT_SHOTGUN);
             case "LASER" -> soundManager.playSfx(SoundManager.SFX_SHOT_LASER);
-            case "ROCKET" -> soundManager.playSfx(SoundManager.SFX_SHOT_ROCKET);
+            case "ROCKET", "HOMING_ROCKET" -> soundManager.playSfx(SoundManager.SFX_SHOT_ROCKET);
             case "MINE" -> soundManager.playSfx(SoundManager.SFX_SKILL_WEAPON);
             default -> soundManager.playSfx(SoundManager.SFX_SHOT_DEFAULT);
         }

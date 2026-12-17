@@ -38,6 +38,7 @@ public final class EnemyFactory {
 
         TankBuilder builder = new TankBuilder()
                 .withPlayerId(100 + botIndex)
+                .withTeamId(2)
                 .withName(heavyBot ? "Bot Blindado #" + botIndex : "Bot #" + botIndex)
                 .atPosition(spawn.x, spawn.y)
                 .facingAngle(Math.PI)

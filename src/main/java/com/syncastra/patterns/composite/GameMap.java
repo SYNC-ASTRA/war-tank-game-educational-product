@@ -22,6 +22,7 @@ public class GameMap {
     private final MapGroup rootGroup;
     private final MapGroup dynamicElementsGroup;
     private final Random random;
+    private int topologyVersion = 0;
 
     /**
      * Crea un mapa cargando una de las 12 plantillas PNG disponibles.
@@ -81,8 +82,45 @@ public class GameMap {
         return rootGroup.collidesWithPoint(x, y);
     }
 
+    /**
+     * Verifica colisión únicamente contra los muros permanentes del laberinto (ignorando cajas destructibles).
+     */
+    public boolean isStaticWall(double x, double y) {
+        return baseLayer.collidesWithPoint(x, y);
+    }
+
     public boolean collidesWithCircle(double centerX, double centerY, double radius) {
         return rootGroup.collidesWithCircle(centerX, centerY, radius);
+    }
+
+    /**
+     * Verifica colisión circular únicamente contra los muros permanentes del laberinto.
+     */
+    public boolean collidesStaticWithCircle(double centerX, double centerY, double radius) {
+        return baseLayer.collidesWithCircle(centerX, centerY, radius);
+    }
+
+    /**
+     * Busca si existe una caja destructible directamente delante de un punto en la dirección indicada.
+     * Usado por la IA para detectar cajas que bloquean su camino y dispararles para destruirlas.
+     */
+    public DestructibleWallElement findDestructibleWallInFront(double x, double y, double angle, double maxDistance) {
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        for (double d = 16.0; d <= maxDistance; d += 8.0) {
+            double px = x + cos * d;
+            double py = y + sin * d;
+            if (baseLayer.collidesWithPoint(px, py)) {
+                return null; // Un muro permanente está antes que cualquier caja
+            }
+            for (MapElement child : dynamicElementsGroup.getChildren()) {
+                if (child.isActive() && child instanceof DestructibleWallElement crate
+                        && crate.collidesWithPoint(px, py)) {
+                    return crate;
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -93,9 +131,17 @@ public class GameMap {
     public boolean damageDestructibleAt(double x, double y, int damage) {
         boolean hit = dynamicElementsGroup.damageAt(x, y, damage);
         if (hit) {
-            return dynamicElementsGroup.pruneInactive() > 0;
+            int removed = dynamicElementsGroup.pruneInactive();
+            if (removed > 0) {
+                topologyVersion++;
+                return true;
+            }
         }
         return false;
+    }
+
+    public int getTopologyVersion() {
+        return topologyVersion;
     }
 
     /**

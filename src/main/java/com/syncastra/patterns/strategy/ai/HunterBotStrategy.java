@@ -8,6 +8,7 @@ import com.syncastra.patterns.command.MoveCommand;
 import com.syncastra.patterns.command.RotateCommand;
 import com.syncastra.patterns.command.TankCommand;
 import com.syncastra.patterns.composite.ControlZoneElement;
+import com.syncastra.patterns.composite.DestructibleWallElement;
 import com.syncastra.patterns.composite.GameMap;
 import com.syncastra.patterns.strategy.projectile.GuidedRocket;
 import com.syncastra.patterns.strategy.projectile.Projectile;
@@ -19,8 +20,13 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Estrategia de IA <b>Cazador (Difícil)</b> con navegación <b>A*</b>, evasión de proyectiles/minas,
- * búsqueda táctica de power-ups, guiado activo de cohetes y control de objetivos.
+ * Estrategia de IA <b>Cazador Avanzado (Difícil)</b>:
+ * <ul>
+ *   <li>Calcula el camino más corto con <b>A*</b> considerando atajos a través de cajas destructibles.</li>
+ *   <li>Detecta cajas delante suyo y les dispara activamente para abrir camino.</li>
+ *   <li>Detecta muros frontales, cambia de dirección de inmediato y recalcula ruta al adversario.</li>
+ *   <li>Esquiva proyectiles enemigos y minas visibles, busca power-ups y colabora en objetivos de equipo (CTF/KotH).</li>
+ * </ul>
  */
 public class HunterBotStrategy implements TankAiStrategy {
 
@@ -33,7 +39,7 @@ public class HunterBotStrategy implements TankAiStrategy {
 
     @Override
     public String getStrategyName() {
-        return "IA Cazador A* (Difícil)";
+        return "IA Cazador Táctico A* (Difícil)";
     }
 
     @Override
@@ -46,31 +52,43 @@ public class HunterBotStrategy implements TankAiStrategy {
         GameMap map = world.getMap();
         Tank enemy = EasyBotStrategy.findNearestEnemy(self, world.getTanks());
 
-        // 1. Si el bot tiene un cohete teledirigido en vuelo, guiarlo hacia el enemigo
+        // 1. Guiar cohete teledirigido manual si tiene uno activo en vuelo
         GuidedRocket activeRocket = findOwnActiveRocket(self);
         if (activeRocket != null && enemy != null) {
             double rocketToEnemy = Math.atan2(enemy.getY() - activeRocket.getY(), enemy.getX() - activeRocket.getX());
-            double rocketHeading = Math.atan2(enemy.getY() - self.getY(), enemy.getX() - self.getX());
-            double diff = EasyBotStrategy.normalizeAngle(rocketToEnemy - rocketHeading);
+            double diff = EasyBotStrategy.normalizeAngle(rocketToEnemy - self.getAngle());
             commands.add(new RotateCommand(diff >= 0 ? 1.0 : -1.0));
             return commands;
         }
 
-        // 2. Evasión prioritaria de proyectiles cercanos y minas armadas
+        // 2. Evasión táctica de balas enemigas y minas visibles
         Projectile threat = findNearestThreat(self, world.getProjectiles());
         if (threat != null) {
             double awayAngle = Math.atan2(self.getY() - threat.getY(), self.getX() - threat.getX());
             double evadeAngle = awayAngle + (Math.PI / 3.0);
             double diff = EasyBotStrategy.normalizeAngle(evadeAngle - self.getAngle());
-            if (Math.abs(diff) > 0.15) {
+            if (Math.abs(diff) > 0.14) {
                 commands.add(new RotateCommand(diff > 0 ? 1.0 : -1.0));
             }
             commands.add(new MoveCommand(Math.abs(diff) < 1.2 ? 1.0 : -1.0));
             return commands;
         }
 
-        // 3. Recuperación rápida si quedó rozando un bloque o esquina
-        if (lastX >= 0 && Math.hypot(self.getX() - lastX, self.getY() - lastY) < 0.5) {
+        // 3. Si una caja destructible bloquea su paso inmediato, apuntar y destruirla
+        DestructibleWallElement crateAhead = map.findDestructibleWallInFront(self.getX(), self.getY(), self.getAngle(), 110.0);
+        if (crateAhead != null && !"MINE".equals(self.getWeaponStrategy().getWeaponCode())) {
+            double crateAngle = Math.atan2(crateAhead.getCenterY() - self.getY(), crateAhead.getCenterX() - self.getX());
+            double diff = EasyBotStrategy.normalizeAngle(crateAngle - self.getAngle());
+            if (Math.abs(diff) > 0.10) {
+                commands.add(new RotateCommand(diff > 0 ? 1.0 : -1.0));
+            } else if (EasyBotStrategy.isSafeToFire(self, map)) {
+                commands.add(new FireCommand());
+            }
+            return commands;
+        }
+
+        // 4. Si se detuvo rozando un muro, retroceder, cambiar dirección y recalcular camino más corto
+        if (lastX >= 0 && Math.hypot(self.getX() - lastX, self.getY() - lastY) < 0.6) {
             stuckTimer += deltaSeconds;
         } else {
             stuckTimer = 0.0;
@@ -78,25 +96,30 @@ public class HunterBotStrategy implements TankAiStrategy {
         lastX = self.getX();
         lastY = self.getY();
 
-        if (stuckTimer > 0.45) {
+        if (stuckTimer > 0.35) {
             pathfinder.invalidateCache();
+            repathTimer = 0.0;
+            boolean leftClear = !map.isStaticWall(
+                    self.getX() + Math.cos(self.getAngle() - 0.9) * 44.0,
+                    self.getY() + Math.sin(self.getAngle() - 0.9) * 44.0
+            );
             commands.add(new MoveCommand(-1.0));
-            commands.add(new RotateCommand(1.0));
-            if (stuckTimer > 0.8) {
+            commands.add(new RotateCommand(leftClear ? -1.0 : 1.0));
+            if (stuckTimer > 0.65) {
                 stuckTimer = 0.0;
             }
             return commands;
         }
 
-        // 4. Selección táctica de objetivo: Power-up valioso cercano > Zona Rey de la Colina > Enemigo
+        // 5. Seleccionar objetivo prioritario y calcular el camino más corto A*
         Point goal = chooseTacticalGoal(self, enemy, world);
         repathTimer -= deltaSeconds;
         if (goal != null && (repathTimer <= 0.0 || currentPath.isEmpty())) {
             currentPath = new ArrayList<>(pathfinder.findPath(map, self.getX(), self.getY(), goal.x, goal.y));
-            repathTimer = 0.28;
+            repathTimer = 0.25;
         }
 
-        // Saltar waypoints visibles directamente (suavizado de ruta)
+        // Suavizado de ruta (saltar waypoints con línea de visión completamente libre)
         while (currentPath.size() > 1 && map.hasLineOfSight(self.getX(), self.getY(), currentPath.get(1).x, currentPath.get(1).y)) {
             currentPath.remove(0);
         }
@@ -107,24 +130,24 @@ public class HunterBotStrategy implements TankAiStrategy {
         boolean hasSightToEnemy = enemy != null && map.hasLineOfSight(self.getX(), self.getY(), enemy.getX(), enemy.getY());
         double distToEnemy = enemy != null ? Math.hypot(enemy.getX() - self.getX(), enemy.getY() - self.getY()) : Double.MAX_VALUE;
 
-        // 5. Combate táctico o persecución por A*
+        // 6. Combate directo con visión clara o persecución por el camino más corto A*
         if (hasSightToEnemy && distToEnemy < 430.0) {
             double aimAngle = Math.atan2(enemy.getY() - self.getY(), enemy.getX() - self.getX());
             double aimDiff = EasyBotStrategy.normalizeAngle(aimAngle - self.getAngle());
 
-            if (Math.abs(aimDiff) > 0.07) {
+            if (Math.abs(aimDiff) > 0.06) {
                 commands.add(new RotateCommand(aimDiff > 0 ? 1.0 : -1.0));
             }
 
-            // Mantener distancia óptima según el arma (Escopeta se acerca, Láser/Estándar mantienen rango)
-            double idealRange = "SHOTGUN".equals(self.getWeaponStrategy().getWeaponCode()) ? 110.0 : 210.0;
+            double idealRange = "SHOTGUN".equals(self.getWeaponStrategy().getWeaponCode()) ? 115.0 : 210.0;
             if (distToEnemy > idealRange + 30.0 && Math.abs(aimDiff) < 0.7) {
                 commands.add(new MoveCommand(1.0));
             } else if (distToEnemy < idealRange - 45.0) {
                 commands.add(new MoveCommand(-0.85));
             }
 
-            if ("MINE".equals(self.getWeaponStrategy().getWeaponCode())) {
+            String weaponCode = self.getWeaponStrategy().getWeaponCode();
+            if ("MINE".equals(weaponCode)) {
                 if (distToEnemy < 200.0) {
                     commands.add(new FireCommand());
                     commands.add(new MoveCommand(1.0));
@@ -134,14 +157,13 @@ public class HunterBotStrategy implements TankAiStrategy {
             }
         } else if (!currentPath.isEmpty()) {
             Point waypoint = currentPath.get(0);
-            double desiredAngle = Math.atan2(waypoint.y - self.getY(), waypoint.x - self.getX());
-            double diff = EasyBotStrategy.normalizeAngle(desiredAngle - self.getAngle());
+            EasyBotStrategy.steerTowardsWaypoint(self, waypoint, map, commands, 1.0);
 
-            if (Math.abs(diff) > 0.10) {
-                commands.add(new RotateCommand(diff > 0 ? 1.0 : -1.0));
-            }
-            if (Math.abs(diff) < 0.95) {
-                commands.add(new MoveCommand(1.0));
+            // Si tiene Cohete Perseguidor y el enemigo está cerca aunque tras esquina, disparar con ángulo despejado
+            if ("HOMING_ROCKET".equals(self.getWeaponStrategy().getWeaponCode())
+                    && distToEnemy < 480.0
+                    && EasyBotStrategy.isSafeToFire(self, map)) {
+                commands.add(new FireCommand());
             }
         }
 
@@ -149,20 +171,31 @@ public class HunterBotStrategy implements TankAiStrategy {
     }
 
     private Point chooseTacticalGoal(Tank self, Tank enemy, GameWorld world) {
+        // Prioridad 1: Objetivo específico del modo (ej. Bandera en CTF)
+        if (world.getGameMode() != null) {
+            Point modeObjective = world.getGameMode().getBotObjectiveFor(self, world);
+            if (modeObjective != null) {
+                return modeObjective;
+            }
+        }
+
+        // Prioridad 2: Power-up cercano si lleva arma básica o poca vida
         boolean needsUpgrade = "DEFAULT".equals(self.getWeaponStrategy().getWeaponCode())
-                || self.getBaseState().getCurrentHealth() < 70;
+                || self.getBaseState().getCurrentHealth() < 75;
         if (needsUpgrade) {
-            PickupItem bestPickup = findClosePickup(self, world.getPickups(), 320.0);
+            PickupItem bestPickup = findClosePickup(self, world.getPickups(), 300.0);
             if (bestPickup != null) {
                 return new Point((int) bestPickup.getX(), (int) bestPickup.getY());
             }
         }
 
+        // Prioridad 3: Zona de captura en Rey de la Colina
         ControlZoneElement zone = world.getControlZone();
         if (zone != null && !zone.containsPoint(self.getX(), self.getY())) {
             return new Point((int) zone.getCenterX(), (int) zone.getCenterY());
         }
 
+        // Prioridad 4: Adversario más cercano
         if (enemy != null) {
             return new Point((int) enemy.getX(), (int) enemy.getY());
         }
@@ -187,12 +220,11 @@ public class HunterBotStrategy implements TankAiStrategy {
             }
             double dist = Math.hypot(p.getX() - self.getX(), p.getY() - self.getY());
             if (p instanceof ProximityMine mine) {
-                // Juego justo: el bot solo esquiva minas mientras sean visibles (< 5 segundos)
                 if (mine.isVisible() && dist < 76.0 && dist < bestDist) {
                     bestDist = dist;
                     nearest = p;
                 }
-            } else if (p.getOwner() != self && dist < 105.0 && dist < bestDist) {
+            } else if (p.getOwner() != null && !self.isAllyOf(p.getOwner()) && dist < 105.0 && dist < bestDist) {
                 bestDist = dist;
                 nearest = p;
             }

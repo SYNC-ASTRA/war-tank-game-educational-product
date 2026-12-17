@@ -36,6 +36,7 @@ public class SurvivalMode implements GameMode {
         Point p1Spawn = world.getMap().findRandomFreePosition(42.0, List.of(), 0);
         Tank human = new TankBuilder()
                 .fromProfile(session.getPlayer1())
+                .withTeamId(1)
                 .asBot(false)
                 .atPosition(p1Spawn.x, p1Spawn.y)
                 .facingAngle(0.0)

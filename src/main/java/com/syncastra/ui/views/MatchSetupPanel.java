@@ -9,6 +9,7 @@ import com.syncastra.ui.MainWindow;
 import com.syncastra.ui.ScreenId;
 import com.syncastra.ui.UiTheme;
 import com.syncastra.ui.components.ColorToneDialog;
+import com.syncastra.ui.components.MapPickerDialog;
 import com.syncastra.ui.components.TankPreviewCanvas;
 
 import javax.swing.BorderFactory;
@@ -63,6 +64,7 @@ public class MatchSetupPanel extends JPanel {
     private final JPanel botsPairPanel;
     private final JCheckBox hardAiCheck;
     private final JCheckBox destructibleWallsCheck;
+    private final JCheckBox classicMapStyleCheck;
 
     private final PlayerCard p1Card;
     private final PlayerCard p2Card;
@@ -108,12 +110,24 @@ public class MatchSetupPanel extends JPanel {
         destructibleWallsCheck.setOpaque(false);
         destructibleWallsCheck.setForeground(UiTheme.TEXT_PRIMARY);
 
+        classicMapStyleCheck = new JCheckBox("Mapa Clásico B/N", false);
+        classicMapStyleCheck.setOpaque(false);
+        classicMapStyleCheck.setForeground(UiTheme.TEXT_PRIMARY);
+
+        JButton btnMapGallery = UiTheme.createButton("Ver 12 Mapas", UiTheme.BG_ELEVATED, UiTheme.ACCENT_PRIMARY, 118, 28);
+        btnMapGallery.setFont(UiTheme.FONT_SMALL.deriveFont(java.awt.Font.BOLD));
+        btnMapGallery.addActionListener(e -> MapPickerDialog.showPicker(this, mapCombo.getSelectedIndex(), selected -> {
+            mapCombo.setSelectedIndex(selected);
+        }));
+
         controlsRow.add(labelPair("Modo:", modeCombo));
         controlsRow.add(labelPair("Mapa:", mapCombo));
+        controlsRow.add(btnMapGallery);
         controlsRow.add(labelPair("Rondas:", roundsCombo));
         controlsRow.add(botsPairPanel);
         controlsRow.add(hardAiCheck);
         controlsRow.add(destructibleWallsCheck);
+        controlsRow.add(classicMapStyleCheck);
         topCard.add(controlsRow, BorderLayout.CENTER);
         add(topCard, BorderLayout.NORTH);
 
@@ -161,6 +175,7 @@ public class MatchSetupPanel extends JPanel {
         botsCombo.setSelectedItem(cfg.getDeathmatchBotCount());
         hardAiCheck.setSelected(cfg.isHardAi());
         destructibleWallsCheck.setSelected(cfg.isDestructibleWallsEnabled());
+        classicMapStyleCheck.setSelected(cfg.isClassicMapStyle());
 
         p1Card.refresh(session.getPlayer1(), session.getConfig().getPlayer1Controls().formatSummary());
         p2Card.refresh(session.getPlayer2(), session.getConfig().getPlayer2Controls().formatSummary());
@@ -215,6 +230,7 @@ public class MatchSetupPanel extends JPanel {
         cfg.setDeathmatchBotCount(bots != null ? bots : 6);
         cfg.setHardAi(hardAiCheck.isSelected());
         cfg.setDestructibleWallsEnabled(destructibleWallsCheck.isSelected());
+        cfg.setClassicMapStyle(classicMapStyleCheck.isSelected());
 
         session.getPlayer1().setName(p1Name);
         session.getPlayer1().setBot(false);

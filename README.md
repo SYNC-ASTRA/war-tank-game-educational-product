@@ -33,15 +33,18 @@ Consulta la guía completa en **[PATTERNS_GUIDE.md](PATTERNS_GUIDE.md)**. El có
 
 ---
 
-## 🎮 Características y Modos de Juego
+## 🎮 Características y 7 Modos de Juego
 
 * ⚔️ **PvP Clásico:** 2 jugadores locales al mejor de N rondas.
-* 🤖 **1P vs IA (PvE):** Duelo individual contra bots (*Patrulla* o *Cazador*).
+* 🤖 **1P vs IA (PvE):** Duelo individual contra bots inteligentes con navegación A* y demolición de cajas.
 * 🌊 **Supervivencia (Oleadas):** Resiste oleadas crecientes de bots enemigos.
 * 👑 **Rey de la Colina (King of the Hill):** Captura y defiende la zona táctica central.
-* 💣 **5 Armas Pixel-Art:** Cañón Estándar, Escopeta, Láser, Cohete Teledirigido animado y **Minas de Proximidad**.
-* 🧱 **Muros Destructibles:** Abre nuevos caminos tácticos destruyendo barricadas.
-* 🔬 **Herramientas Educativas en Combate:** `ESC` (Pausa), `F1` (Hitboxes/Debug) y **`F2` (Inspector de Patrones en vivo)**.
+* 🚩 **Captura la Bandera (3 vs 3 · CTF):** Roba la bandera enemiga y llévala a tu base.
+* 💀 **Deathmatch (FFA · hasta 10 Bots):** Todos contra todos donde cada tanque tiene un color único.
+* 🔴🔵 **Batalla por Equipos (5 vs 5):** 5 Tanques Rojos contra 5 Tanques Azules sin fuego amigo.
+* 🚀 **6 Armas Pixel-Art:** Cañón Estándar, Escopeta, Láser, Cohete Manual, **Cohete Perseguidor (con humo difuminado bicolor del objetivo)** y **Minas de Proximidad con camuflaje a los 5s**.
+* 🧱 **Muros Destructibles, Huellas de Orugas y Humo de Motor:** Suelo táctico con huellas que se desvanecen y escape trasero del motor.
+* 🔬 **Herramientas Educativas en Combate:** `ESC` (Pausa), `F1` (Contornos de colisión chasis + cañón) y **`F2` (Inspector de Patrones en vivo)**.
 
 ---
 

@@ -368,6 +368,16 @@ public class Tank {
     }
 
     /**
+     * Restaura puntos de vida del tanque sin superar el máximo de su {@link TankBaseState}.
+     */
+    public int heal(int amount) {
+        if (!alive || amount <= 0) {
+            return 0;
+        }
+        return baseState.heal(amount);
+    }
+
+    /**
      * Elimina referencias locales de proyectiles expirados (mantiene exacto el contador por arma).
      */
     public void pruneExpiredProjectiles() {

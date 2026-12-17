@@ -13,6 +13,7 @@ public class GameConfig {
     private int targetRoundsToWin = 3;
     private int deathmatchBotCount = 6; // Entre 1 y 10 bots en modo Deathmatch
     private boolean destructibleWallsEnabled = true;
+    private boolean classicMapStyle = false;
     private boolean hardAi = false;
 
     private InputBinding player1Controls = InputBinding.defaultPlayer1();
@@ -41,6 +42,11 @@ public class GameConfig {
     public boolean isDestructibleWallsEnabled() { return destructibleWallsEnabled; }
     public void setDestructibleWallsEnabled(boolean destructibleWallsEnabled) {
         this.destructibleWallsEnabled = destructibleWallsEnabled;
+    }
+
+    public boolean isClassicMapStyle() { return classicMapStyle; }
+    public void setClassicMapStyle(boolean classicMapStyle) {
+        this.classicMapStyle = classicMapStyle;
     }
 
     public boolean isHardAi() { return hardAi; }

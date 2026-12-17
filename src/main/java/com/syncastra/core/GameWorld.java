@@ -110,15 +110,16 @@ public class GameWorld {
         controlZone = null;
         skillSpawnTimer = 0.0;
 
-        this.map = new GameMap(session.getConfig().getMapNumber(), random);
-        if (session.getConfig().isDestructibleWallsEnabled()) {
-            this.map.populateDestructibleWalls(6);
-        }
+        this.map = new GameMap(session.getConfig().getMapNumber(), session.getConfig().isClassicMapStyle(), random);
 
         if (gameMode == null) {
             this.gameMode = GameModeFactory.create(session.getConfig().getGameMode());
         }
         gameMode.setupRound(this);
+
+        if (session.getConfig().isDestructibleWallsEnabled()) {
+            this.map.populateDestructibleWalls(6);
+        }
 
         // Generar habilidades iniciales usando la fábrica única (Factory Method)
         for (int i = 0; i < INITIAL_SKILLS; i++) {
@@ -240,7 +241,12 @@ public class GameWorld {
                 commands = buildKeyboardCommands(binding, pressedKeys);
             }
 
+            boolean inSafeZone = map != null && map.isTankInOwnSafeZone(tank);
             for (TankCommand cmd : commands) {
+                // No permitir disparar desde dentro de la zona segura (ni durante cuenta regresiva)
+                if (inSafeZone && cmd instanceof FireCommand) {
+                    continue;
+                }
                 cmd.execute(tank, dt, map, tanks, projectiles);
             }
 
@@ -306,10 +312,17 @@ public class GameWorld {
                 continue;
             }
 
-            // Verificar impacto directo contra cualquier tanque vivo
+            // Si un proyectil entra en una zona segura de equipo, se absorbe sin causar daño
+            if (map != null && map.isInAnySafeZone(projectile.getX(), projectile.getY())) {
+                projectile.markExpired();
+                iterator.remove();
+                continue;
+            }
+
+            // Verificar impacto directo contra cualquier tanque vivo (ignora tanques en su zona segura)
             Tank hitTank = null;
             for (Tank tank : tanks) {
-                if (projectile.collidesWith(tank)) {
+                if (projectile.collidesWith(tank) && !(map != null && map.isTankInOwnSafeZone(tank))) {
                     hitTank = tank;
                     break;
                 }
@@ -349,7 +362,7 @@ public class GameWorld {
         ));
         double radius = Math.max(projectile.getSplashRadius(), 36.0);
         for (Tank tank : tanks) {
-            if (!tank.isAlive()) {
+            if (!tank.isAlive() || (map != null && map.isTankInOwnSafeZone(tank))) {
                 continue;
             }
             // Sin daño en área a aliados del mismo equipo
@@ -397,6 +410,9 @@ public class GameWorld {
             return;
         }
         Point pos = map.findRandomFreePosition(28.0, List.of(), 0);
+        if (map.isInAnySafeZone(pos.x, pos.y)) {
+            return;
+        }
         pickups.add(new PickupItem(pos.x, pos.y, effect));
         eventBus.publish(GameEvent.of(
                 GameEventType.SKILL_SPAWNED,

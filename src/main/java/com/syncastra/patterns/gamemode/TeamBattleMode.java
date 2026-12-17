@@ -4,6 +4,7 @@ import com.syncastra.core.GameSession;
 import com.syncastra.core.GameWorld;
 import com.syncastra.domain.Tank;
 import com.syncastra.patterns.builder.TankBuilder;
+import com.syncastra.patterns.composite.TeamSafeZoneElement;
 import com.syncastra.patterns.observer.GameEvent;
 import com.syncastra.patterns.observer.GameEventType;
 import com.syncastra.patterns.strategy.ai.EasyBotStrategy;
@@ -12,16 +13,27 @@ import com.syncastra.patterns.strategy.ai.TankAiStrategy;
 
 import java.awt.Color;
 import java.awt.Point;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
- * Modo <b>Batalla por Equipos 5 vs 5 (Rojo vs Azul)</b>.
+ * Modo <b>Batalla por Equipos 5 vs 5 (Rojo vs Azul)</b> con <b>Franjas Laterales Seguras</b>
+ * y <b>Cuenta Regresiva de Barrera (5s)</b>.
  *
- * <p>Enfrenta a 5 tanques del <b>Equipo Rojo</b> (Jugador 1 + 4 aliados IA) contra 5 tanques del
- * <b>Equipo Azul</b> (5 bots IA). Sin fuego amigo; el equipo que elimina a los 5 rivales gana la ronda.
+ * <p><b>Mecánicas:</b>
+ * <ul>
+ *   <li>Franja Roja a la izquierda y Franja Azul a la derecha: los 5 tanques de cada equipo
+ *       aparecen ordenados dentro de su franja correspondiente.</li>
+ *   <li>Contador inicial de 5 segundos: las líneas verticales bloquean el paso y se desvanecen al llegar a 0.</li>
+ *   <li>Zona Segura permanente: dentro de su propia franja los tanques regeneran salud (+24 HP/s) y
+ *       no pueden recibir ni disparar daño hasta salir al campo de batalla.</li>
+ * </ul>
  */
 public class TeamBattleMode implements GameMode {
+
+    private static final int SAFE_STRIP_WIDTH = 144;
+    private static final double GATE_COUNTDOWN_SECONDS = 5.0;
+    private static final double HEAL_HP_PER_SECOND = 24.0;
 
     private static final Color[][] RED_SHADES = {
             {new Color(239, 68, 68), new Color(254, 202, 202)},
@@ -38,6 +50,10 @@ public class TeamBattleMode implements GameMode {
             {new Color(6, 182, 212), new Color(59, 130, 246)}
     };
 
+    private TeamSafeZoneElement redSafeZone;
+    private TeamSafeZoneElement blueSafeZone;
+    private final Map<Tank, Double> healAccumulators = new HashMap<>();
+
     @Override
     public GameModeType getType() {
         return GameModeType.TEAM_BATTLE;
@@ -45,27 +61,50 @@ public class TeamBattleMode implements GameMode {
 
     @Override
     public void setupRound(GameWorld world) {
+        healAccumulators.clear();
         GameSession session = world.getSession();
         boolean hard = session.getConfig().isHardAi();
-        List<Point> occupied = new ArrayList<>();
 
-        // --- EQUIPO ROJO (5 tanques, lado izquierdo) ---
-        Point p1Pos = findTeamSpawn(world, true, occupied);
-        occupied.add(p1Pos);
+        int mapW = world.getMap().getWidth();
+        int mapH = world.getMap().getHeight();
+
+        // Despejar muros internos en las dos franjas verticales laterales (conservando el laberinto central)
+        world.getMap().clearSideSpawnStrips(SAFE_STRIP_WIDTH);
+
+        // Agregar las 2 zonas seguras al Composite del mapa con barrera inicial de 5 segundos
+        redSafeZone = new TeamSafeZoneElement(
+                1, new Color(239, 68, 68),
+                20, SAFE_STRIP_WIDTH, 20, mapH - 20,
+                SAFE_STRIP_WIDTH, GATE_COUNTDOWN_SECONDS
+        );
+        blueSafeZone = new TeamSafeZoneElement(
+                2, new Color(56, 189, 248),
+                mapW - SAFE_STRIP_WIDTH, mapW - 20, 20, mapH - 20,
+                mapW - SAFE_STRIP_WIDTH, GATE_COUNTDOWN_SECONDS
+        );
+        world.getMap().addDynamicElement(redSafeZone);
+        world.getMap().addDynamicElement(blueSafeZone);
+
+        // Posiciones ordenadas verticalmente dentro de cada franja segura (5 por lado)
+        int redX = 76;
+        int blueX = mapW - 76;
+        double topY = 92.0;
+        double spacingY = (mapH - 184.0) / 4.0;
+
+        // --- EQUIPO ROJO (5 tanques en la franja izquierda) ---
         Tank player1 = new TankBuilder()
                 .fromProfile(session.getPlayer1())
                 .withTeamId(1)
                 .withColors(new Color(239, 68, 68), session.getPlayer1().getCannonColor())
                 .asBot(false)
-                .atPosition(p1Pos.x, p1Pos.y)
+                .atPosition(redX, topY + spacingY * 2) // Centro de la franja roja
                 .facingAngle(0.0)
                 .withEventBus(world.getEventBus())
                 .build();
         world.addTank(player1, null);
 
+        int[] redSlots = {0, 1, 3, 4};
         for (int i = 0; i < 4; i++) {
-            Point pos = findTeamSpawn(world, true, occupied);
-            occupied.add(pos);
             Color[] colors = RED_SHADES[i % RED_SHADES.length];
             Tank redBot = new TankBuilder()
                     .withPlayerId(300 + i)
@@ -73,17 +112,15 @@ public class TeamBattleMode implements GameMode {
                     .withName("Rojo #" + (i + 2))
                     .withColors(colors[0], colors[1])
                     .asBot(true)
-                    .atPosition(pos.x, pos.y)
+                    .atPosition(redX, topY + spacingY * redSlots[i])
                     .facingAngle(0.0)
                     .withEventBus(world.getEventBus())
                     .build();
             world.addTank(redBot, createAi(hard, i));
         }
 
-        // --- EQUIPO AZUL (5 tanques, lado derecho) ---
+        // --- EQUIPO AZUL (5 tanques en la franja derecha) ---
         for (int i = 0; i < 5; i++) {
-            Point pos = findTeamSpawn(world, false, occupied);
-            occupied.add(pos);
             Color[] colors = BLUE_SHADES[i % BLUE_SHADES.length];
             Tank blueBot = new TankBuilder()
                     .withPlayerId(400 + i)
@@ -91,7 +128,7 @@ public class TeamBattleMode implements GameMode {
                     .withName("Azul #" + (i + 1))
                     .withColors(colors[0], colors[1])
                     .asBot(true)
-                    .atPosition(pos.x, pos.y)
+                    .atPosition(blueX, topY + spacingY * i)
                     .facingAngle(Math.PI)
                     .withEventBus(world.getEventBus())
                     .build();
@@ -101,6 +138,30 @@ public class TeamBattleMode implements GameMode {
 
     @Override
     public void update(GameWorld world, double deltaSeconds) {
+        if (redSafeZone != null) {
+            redSafeZone.update(deltaSeconds);
+        }
+        if (blueSafeZone != null) {
+            blueSafeZone.update(deltaSeconds);
+        }
+
+        // Curación progresiva para todo tanque que permanezca dentro de la zona segura de su equipo
+        for (Tank tank : world.getTanks()) {
+            if (!tank.isAlive()) {
+                continue;
+            }
+            if (world.getMap().isTankInOwnSafeZone(tank)
+                    && tank.getBaseState().getCurrentHealth() < tank.getBaseState().getMaxHealth()) {
+                double acc = healAccumulators.getOrDefault(tank, 0.0) + HEAL_HP_PER_SECOND * deltaSeconds;
+                int wholeHp = (int) acc;
+                if (wholeHp >= 1) {
+                    tank.heal(wholeHp);
+                    acc -= wholeHp;
+                }
+                healAccumulators.put(tank, acc);
+            }
+        }
+
         long redAlive = world.getTanks().stream().filter(t -> t.getTeamId() == 1 && t.isAlive()).count();
         long blueAlive = world.getTanks().stream().filter(t -> t.getTeamId() == 2 && t.isAlive()).count();
 
@@ -142,7 +203,26 @@ public class TeamBattleMode implements GameMode {
     }
 
     @Override
+    public Point getBotObjectiveFor(Tank bot, GameWorld world) {
+        if (redSafeZone != null && redSafeZone.isGateClosed()) {
+            // Mientras el contador no llegue a 0, esperar dentro de su franja sin empujar la barrera
+            return new Point((int) bot.getX(), (int) bot.getY());
+        }
+        // Si el bot tiene poca vida (< 35%), retirarse tácticamente a su franja para curarse
+        double hpRatio = (double) bot.getBaseState().getCurrentHealth() / bot.getBaseState().getMaxHealth();
+        TeamSafeZoneElement ownZone = world.getMap().getTeamSafeZone(bot.getTeamId());
+        if (ownZone != null && hpRatio < 0.35) {
+            return new Point((int) ownZone.getCenterX(), (int) ownZone.getCenterY());
+        }
+        return null;
+    }
+
+    @Override
     public String getHudStatusText(GameWorld world) {
+        if (redSafeZone != null && redSafeZone.isGateClosed()) {
+            int secs = (int) Math.ceil(redSafeZone.getGateSecondsRemaining());
+            return "5v5 · Preparándose... Barrera se abre en " + secs + "s";
+        }
         GameSession s = world.getSession();
         long redAlive = world.getTanks().stream().filter(t -> t.getTeamId() == 1 && t.isAlive()).count();
         long blueAlive = world.getTanks().stream().filter(t -> t.getTeamId() == 2 && t.isAlive()).count();
@@ -150,33 +230,15 @@ public class TeamBattleMode implements GameMode {
                 + blueAlive + "/5 (" + s.getPlayer2Score() + " pts)";
     }
 
-    private TankAiStrategy createAi(boolean hard, int index) {
-        return (hard || index % 2 == 0) ? new HunterBotStrategy() : new EasyBotStrategy();
+    public boolean isGateClosed() {
+        return redSafeZone != null && redSafeZone.isGateClosed();
     }
 
-    private Point findTeamSpawn(GameWorld world, boolean leftHalf, List<Point> occupied) {
-        int w = world.getMap().getWidth();
-        int h = world.getMap().getHeight();
-        int minX = leftHalf ? 64 : (w / 2 + 40);
-        int maxX = leftHalf ? (w / 2 - 40) : (w - 64);
+    public double getGateSecondsRemaining() {
+        return redSafeZone != null ? redSafeZone.getGateSecondsRemaining() : 0.0;
+    }
 
-        for (int attempt = 0; attempt < 250; attempt++) {
-            int px = minX + (int) (Math.random() * Math.max(1, maxX - minX));
-            int py = 64 + (int) (Math.random() * Math.max(1, h - 128));
-            if (world.getMap().collidesWithCircle(px, py, 42.0)) {
-                continue;
-            }
-            boolean clash = false;
-            for (Point other : occupied) {
-                if (other.distance(px, py) < 72.0) {
-                    clash = true;
-                    break;
-                }
-            }
-            if (!clash) {
-                return new Point(px, py);
-            }
-        }
-        return world.getMap().findRandomFreePosition(42.0, occupied, 72.0);
+    private TankAiStrategy createAi(boolean hard, int index) {
+        return (hard || index % 2 == 0) ? new HunterBotStrategy() : new EasyBotStrategy();
     }
 }

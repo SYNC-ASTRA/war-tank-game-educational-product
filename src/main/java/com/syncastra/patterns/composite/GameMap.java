@@ -1,6 +1,7 @@
 package com.syncastra.patterns.composite;
 
 import com.syncastra.assets.AssetManager;
+import com.syncastra.domain.Tank;
 
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -12,8 +13,8 @@ import java.util.Random;
  * Fachada sobre la jerarquía <b>Composite</b> del mapa de juego ({@link MapGroup}).
  *
  * <p>Combina la capa base de laberinto ({@link ImageMazeLayer}) con elementos dinámicos como
- * muros destructibles ({@link DestructibleWallElement}) y zonas de captura ({@link ControlZoneElement}),
- * además de ofrecer utilidades de spawn seguro y línea de visión (raycast) para la IA.
+ * muros destructibles ({@link DestructibleWallElement}), zonas de captura ({@link ControlZoneElement}),
+ * banderas ({@link FlagElement}) y zonas seguras de equipo ({@link TeamSafeZoneElement}).
  */
 public class GameMap {
 
@@ -24,20 +25,25 @@ public class GameMap {
     private final Random random;
     private int topologyVersion = 0;
 
-    /**
-     * Crea un mapa cargando una de las 12 plantillas PNG disponibles.
-     *
-     * @param mapNumber Número de mapa (1..12) o 0 para aleatorio.
-     * @param seed      Semilla opcional para generación determinista en pruebas.
-     */
     public GameMap(int mapNumber, Random random) {
+        this(mapNumber, false, random);
+    }
+
+    /**
+     * Crea un mapa cargando una de las 12 plantillas PNG originales disponibles.
+     *
+     * @param mapNumber    Número de mapa (1..12) o 0 para aleatorio.
+     * @param classicStyle {@code true} para blanco/negro original, {@code false} para estilo táctico con relieve.
+     * @param random       Generador aleatorio.
+     */
+    public GameMap(int mapNumber, boolean classicStyle, Random random) {
         this.random = random != null ? random : new Random();
         this.mapNumber = (mapNumber >= 1 && mapNumber <= AssetManager.TOTAL_MAPS)
                 ? mapNumber
                 : (1 + this.random.nextInt(AssetManager.TOTAL_MAPS));
 
         BufferedImage image = AssetManager.getInstance().getMapImage(this.mapNumber);
-        this.baseLayer = new ImageMazeLayer(image);
+        this.baseLayer = new ImageMazeLayer(image, classicStyle);
 
         this.rootGroup = new MapGroup("MapRoot");
         this.dynamicElementsGroup = new MapGroup("DynamicElements");
@@ -66,6 +72,55 @@ public class GameMap {
     }
 
     /**
+     * Despeja muros internos en las franjas laterales del laberinto para las zonas seguras de 5 vs 5.
+     */
+    public void clearSideSpawnStrips(int stripWidth) {
+        baseLayer.clearInteriorVerticalStrips(stripWidth, 22);
+        topologyVersion++;
+    }
+
+    /**
+     * Indica si unas coordenadas caen dentro de cualquier zona segura de equipo.
+     */
+    public boolean isInAnySafeZone(double x, double y) {
+        for (MapElement child : dynamicElementsGroup.getChildren()) {
+            if (child instanceof TeamSafeZoneElement zone && zone.containsPoint(x, y)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Indica si un tanque se encuentra actualmente protegido dentro de la zona segura de su propio equipo.
+     */
+    public boolean isTankInOwnSafeZone(Tank tank) {
+        if (tank == null || tank.getTeamId() <= 0) {
+            return false;
+        }
+        for (MapElement child : dynamicElementsGroup.getChildren()) {
+            if (child instanceof TeamSafeZoneElement zone
+                    && zone.getTeamId() == tank.getTeamId()
+                    && zone.containsPoint(tank.getX(), tank.getY())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Devuelve la zona segura del equipo especificado, o {@code null} si no existe en este modo.
+     */
+    public TeamSafeZoneElement getTeamSafeZone(int teamId) {
+        for (MapElement child : dynamicElementsGroup.getChildren()) {
+            if (child instanceof TeamSafeZoneElement zone && zone.getTeamId() == teamId) {
+                return zone;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Genera bloques destructibles en posiciones libres del laberinto.
      *
      * @param count Cantidad de bloques a intentar colocar.
@@ -74,7 +129,9 @@ public class GameMap {
         double blockSize = 44.0;
         for (int i = 0; i < count; i++) {
             Point p = findRandomFreePosition(34.0, List.of(), 0);
-            dynamicElementsGroup.add(new DestructibleWallElement(p.x, p.y, blockSize, 90));
+            if (!isInAnySafeZone(p.x, p.y)) {
+                dynamicElementsGroup.add(new DestructibleWallElement(p.x, p.y, blockSize, 90));
+            }
         }
     }
 

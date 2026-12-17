@@ -63,6 +63,14 @@ public interface TankBaseState {
     int applyDamage(int rawDamage);
 
     /**
+     * Recupera vida hasta el máximo permitido por esta base (usado en zonas seguras de curación).
+     *
+     * @param amount Puntos de salud a restaurar.
+     * @return Puntos de salud realmente curados.
+     */
+    int heal(int amount);
+
+    /**
      * Devuelve el sprite correspondiente a esta base ya recoloreado (vía Flyweight).
      *
      * @param baseColor Color del jugador.

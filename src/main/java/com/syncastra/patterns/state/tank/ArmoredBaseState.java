@@ -69,6 +69,16 @@ public class ArmoredBaseState implements TankBaseState {
     }
 
     @Override
+    public int heal(int amount) {
+        if (amount <= 0 || currentHealth >= MAX_HEALTH) {
+            return 0;
+        }
+        int before = currentHealth;
+        currentHealth = Math.min(MAX_HEALTH, currentHealth + amount);
+        return currentHealth - before;
+    }
+
+    @Override
     public BufferedImage getSprite(Color baseColor) {
         return AssetManager.getInstance().getTintedSprite(AssetManager.BASE_ARMORED, baseColor);
     }

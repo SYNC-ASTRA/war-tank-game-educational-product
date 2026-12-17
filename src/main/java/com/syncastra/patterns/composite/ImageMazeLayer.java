@@ -15,30 +15,69 @@ public class ImageMazeLayer implements MapElement {
 
     private static final int DARK_THRESHOLD = 60;
 
-    private final BufferedImage styledMapImage;
+    private BufferedImage styledMapImage;
+    private final BufferedImage rawMapImage;
     private final int width;
     private final int height;
     private final boolean[][] wallGrid;
+    private boolean classicStyle;
 
     /**
      * Construye una capa de laberinto a partir de una imagen PNG, precalculando la matriz O(1)
-     * y generando una textura táctica de suelo + muros con relieve y sombra proyectada.
-     *
-     * @param mapImage Imagen del laberinto donde los píxeles oscuros representan muros.
+     * y generando la apariencia visual (táctica con relieve o clásica original).
      */
     public ImageMazeLayer(BufferedImage mapImage) {
-        BufferedImage source;
+        this(mapImage, false);
+    }
+
+    public ImageMazeLayer(BufferedImage mapImage, boolean classicStyle) {
+        this.classicStyle = classicStyle;
         if (mapImage == null) {
             this.width = 1280;
             this.height = 720;
-            source = createFallbackMap(width, height);
+            this.rawMapImage = createFallbackMap(width, height);
         } else {
-            source = mapImage;
+            this.rawMapImage = mapImage;
             this.width = mapImage.getWidth();
             this.height = mapImage.getHeight();
         }
-        this.wallGrid = buildWallGrid(source);
-        this.styledMapImage = buildStyledMapImage();
+        this.wallGrid = buildWallGrid(this.rawMapImage);
+        this.styledMapImage = buildRenderedMapImage();
+    }
+
+    /**
+     * Despeja muros interiores dentro de las franjas verticales laterales (izquierda y derecha)
+     * preservando intacto el marco exterior y todo el laberinto central. Usado en Batalla 5 vs 5.
+     */
+    public void clearInteriorVerticalStrips(int stripEndX, int borderThickness) {
+        int safeBorder = Math.max(16, borderThickness);
+        int leftEnd = Math.min(width / 3, stripEndX);
+        int rightStart = Math.max((2 * width) / 3, width - stripEndX);
+
+        for (int y = safeBorder; y < height - safeBorder; y++) {
+            for (int x = safeBorder; x <= leftEnd; x++) {
+                wallGrid[y][x] = false;
+            }
+            for (int x = rightStart; x < width - safeBorder; x++) {
+                wallGrid[y][x] = false;
+            }
+        }
+        this.styledMapImage = buildRenderedMapImage();
+    }
+
+    private BufferedImage buildRenderedMapImage() {
+        if (classicStyle) {
+            BufferedImage classic = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+            int white = Color.WHITE.getRGB();
+            int black = Color.BLACK.getRGB();
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    classic.setRGB(x, y, wallGrid[y][x] ? black : white);
+                }
+            }
+            return classic;
+        }
+        return buildStyledMapImage();
     }
 
     private BufferedImage buildStyledMapImage() {

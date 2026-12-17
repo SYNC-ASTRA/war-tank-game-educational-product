@@ -384,6 +384,22 @@ public class GameViewPanel extends JPanel {
             world.render(g2d);
             g2d.dispose();
 
+            // Contador gigante centrado mientras la barrera de 5v5 está cerrada
+            if (world.getGameMode() instanceof com.syncastra.patterns.gamemode.TeamBattleMode tb && tb.isGateClosed()) {
+                Graphics2D cd = (Graphics2D) g.create();
+                int secs = (int) Math.ceil(tb.getGateSecondsRemaining());
+                String text = "¡BATALLA EN " + secs + "!";
+                cd.setFont(AssetManager.getInstance().getArcadeFont(34f));
+                int sw = cd.getFontMetrics().stringWidth(text);
+                int cx = (getWidth() - sw) / 2;
+                int cy = getHeight() / 2;
+                cd.setColor(new Color(15, 23, 42, 200));
+                cd.fillRoundRect(cx - 24, cy - 44, sw + 48, 64, 16, 16);
+                cd.setColor(UiTheme.ACCENT_WARNING);
+                cd.drawString(text, cx, cy);
+                cd.dispose();
+            }
+
             // Velo semitransparente cuando está pausado o terminó la ronda
             GameStateType stateType = world.getStateMachine().getCurrentType();
             if (stateType == GameStateType.PAUSED || stateType == GameStateType.ROUND_OVER) {

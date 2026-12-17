@@ -34,6 +34,7 @@ public class TeamBattleMode implements GameMode {
     private static final int SAFE_STRIP_WIDTH = 144;
     private static final double GATE_COUNTDOWN_SECONDS = 5.0;
     private static final double HEAL_HP_PER_SECOND = 24.0;
+    public static final double MAX_SAFE_STAY_SECONDS = 6.0; // Tras 6s dentro de la franja comienza daño progresivo anti-campeo
 
     private static final Color[][] RED_SHADES = {
             {new Color(239, 68, 68), new Color(254, 202, 202)},
@@ -53,6 +54,8 @@ public class TeamBattleMode implements GameMode {
     private TeamSafeZoneElement redSafeZone;
     private TeamSafeZoneElement blueSafeZone;
     private final Map<Tank, Double> healAccumulators = new HashMap<>();
+    private final Map<Tank, Double> zoneStaySeconds = new HashMap<>();
+    private final Map<Tank, Double> campDamageAccumulators = new HashMap<>();
 
     @Override
     public GameModeType getType() {
@@ -62,6 +65,8 @@ public class TeamBattleMode implements GameMode {
     @Override
     public void setupRound(GameWorld world) {
         healAccumulators.clear();
+        zoneStaySeconds.clear();
+        campDamageAccumulators.clear();
         GameSession session = world.getSession();
         boolean hard = session.getConfig().isHardAi();
 
@@ -145,20 +150,43 @@ public class TeamBattleMode implements GameMode {
             blueSafeZone.update(deltaSeconds);
         }
 
-        // Curación progresiva para todo tanque que permanezca dentro de la zona segura de su equipo
+        // Curación dentro de la franja segura y daño progresivo anti-campeo si se queda > 6 segundos
+        boolean gateOpen = !isGateClosed();
         for (Tank tank : world.getTanks()) {
             if (!tank.isAlive()) {
                 continue;
             }
-            if (world.getMap().isTankInOwnSafeZone(tank)
-                    && tank.getBaseState().getCurrentHealth() < tank.getBaseState().getMaxHealth()) {
-                double acc = healAccumulators.getOrDefault(tank, 0.0) + HEAL_HP_PER_SECOND * deltaSeconds;
-                int wholeHp = (int) acc;
-                if (wholeHp >= 1) {
-                    tank.heal(wholeHp);
-                    acc -= wholeHp;
+            if (world.getMap().isTankInOwnSafeZone(tank)) {
+                double stay = gateOpen ? (zoneStaySeconds.getOrDefault(tank, 0.0) + deltaSeconds) : 0.0;
+                zoneStaySeconds.put(tank, stay);
+
+                if (stay <= MAX_SAFE_STAY_SECONDS) {
+                    // Curación permitida durante los primeros 6 segundos dentro de la franja
+                    if (tank.getBaseState().getCurrentHealth() < tank.getBaseState().getMaxHealth()) {
+                        double acc = healAccumulators.getOrDefault(tank, 0.0) + HEAL_HP_PER_SECOND * deltaSeconds;
+                        int wholeHp = (int) acc;
+                        if (wholeHp >= 1) {
+                            tank.heal(wholeHp);
+                            acc -= wholeHp;
+                        }
+                        healAccumulators.put(tank, acc);
+                    }
+                } else {
+                    // Penalización anti-campeo: deja de curar y aplica daño progresivo creciente
+                    double overtime = stay - MAX_SAFE_STAY_SECONDS;
+                    double dps = 12.0 + overtime * 9.0;
+                    double dmgAcc = campDamageAccumulators.getOrDefault(tank, 0.0) + dps * deltaSeconds;
+                    int wholeDmg = (int) dmgAcc;
+                    if (wholeDmg >= 1) {
+                        tank.takeDamage(wholeDmg);
+                        dmgAcc -= wholeDmg;
+                    }
+                    campDamageAccumulators.put(tank, dmgAcc);
                 }
-                healAccumulators.put(tank, acc);
+            } else {
+                // Al salir de la franja se reinicia el contador de permanencia
+                zoneStaySeconds.put(tank, 0.0);
+                campDamageAccumulators.put(tank, 0.0);
             }
         }
 
@@ -208,13 +236,23 @@ public class TeamBattleMode implements GameMode {
             // Mientras el contador no llegue a 0, esperar dentro de su franja sin empujar la barrera
             return new Point((int) bot.getX(), (int) bot.getY());
         }
-        // Si el bot tiene poca vida (< 35%), retirarse tácticamente a su franja para curarse
+        // Si el bot lleva más de 4s en su franja, obligarlo a salir para evitar el daño progresivo anti-campeo
+        double stay = zoneStaySeconds.getOrDefault(bot, 0.0);
+        if (stay > 4.0) {
+            return new Point(world.getMap().getWidth() / 2, world.getMap().getHeight() / 2);
+        }
+        // Si el bot tiene poca vida (< 35%) y aún no se excede en zona, retirarse tácticamente a curarse
         double hpRatio = (double) bot.getBaseState().getCurrentHealth() / bot.getBaseState().getMaxHealth();
         TeamSafeZoneElement ownZone = world.getMap().getTeamSafeZone(bot.getTeamId());
-        if (ownZone != null && hpRatio < 0.35) {
+        if (ownZone != null && hpRatio < 0.35 && stay < 3.0) {
             return new Point((int) ownZone.getCenterX(), (int) ownZone.getCenterY());
         }
         return null;
+    }
+
+    @Override
+    public double getGateCountdownSeconds() {
+        return getGateSecondsRemaining();
     }
 
     @Override
@@ -226,8 +264,18 @@ public class TeamBattleMode implements GameMode {
         GameSession s = world.getSession();
         long redAlive = world.getTanks().stream().filter(t -> t.getTeamId() == 1 && t.isAlive()).count();
         long blueAlive = world.getTanks().stream().filter(t -> t.getTeamId() == 2 && t.isAlive()).count();
+        String campWarning = "";
+        if (!world.getTanks().isEmpty()) {
+            double p1Stay = zoneStaySeconds.getOrDefault(world.getTanks().get(0), 0.0);
+            if (p1Stay > MAX_SAFE_STAY_SECONDS) {
+                campWarning = " · ¡SAL DE LA FRANJA (DAÑO)!";
+            } else if (p1Stay > 3.5) {
+                int left = (int) Math.ceil(MAX_SAFE_STAY_SECONDS - p1Stay);
+                campWarning = " · Sal de la franja en " + left + "s";
+            }
+        }
         return "5v5 · Rojo " + redAlive + "/5 (" + s.getPlayer1Score() + " pts) vs Azul "
-                + blueAlive + "/5 (" + s.getPlayer2Score() + " pts)";
+                + blueAlive + "/5 (" + s.getPlayer2Score() + " pts)" + campWarning;
     }
 
     public boolean isGateClosed() {

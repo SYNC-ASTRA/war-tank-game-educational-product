@@ -38,4 +38,11 @@ public interface GameMode {
     default Point getBotObjectiveFor(Tank bot, GameWorld world) {
         return null;
     }
+
+    /**
+     * Segundos restantes de la barrera vertical de inicio (0 si el modo no usa barrera o ya se abrió).
+     */
+    default double getGateCountdownSeconds() {
+        return 0.0;
+    }
 }

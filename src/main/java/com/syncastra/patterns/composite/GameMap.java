@@ -91,7 +91,39 @@ public class GameMap {
     }
 
     /**
-     * Indica si unas coordenadas caen dentro de cualquier zona segura de equipo.
+     * Indica si unas coordenadas caen dentro de una franja que bloquea balas (5v5 o durante cuenta regresiva).
+     */
+    public boolean isInAnyCombatShieldZone(double x, double y) {
+        for (MapElement child : dynamicElementsGroup.getChildren()) {
+            if (child instanceof TeamSafeZoneElement zone
+                    && (zone.isBlocksCombat() || zone.isGateClosed())
+                    && zone.containsPoint(x, y)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Indica si un tanque está dentro de su franja Y además esa franja bloquea disparos/daño (5v5 o barrera cerrada).
+     */
+    public boolean isTankShieldedInOwnSafeZone(Tank tank) {
+        if (tank == null || tank.getTeamId() <= 0) {
+            return false;
+        }
+        for (MapElement child : dynamicElementsGroup.getChildren()) {
+            if (child instanceof TeamSafeZoneElement zone
+                    && zone.getTeamId() == tank.getTeamId()
+                    && (zone.isBlocksCombat() || zone.isGateClosed())
+                    && zone.containsPoint(tank.getX(), tank.getY())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Indica si unas coordenadas caen dentro de cualquier franja de equipo (sin importar si permite combate).
      */
     public boolean isInAnySafeZone(double x, double y) {
         for (MapElement child : dynamicElementsGroup.getChildren()) {

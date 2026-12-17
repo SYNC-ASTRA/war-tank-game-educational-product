@@ -32,6 +32,7 @@ public class TeamSafeZoneElement implements MapElement {
     private final double minY;
     private final double maxY;
     private final double gateLineX;
+    private final boolean blocksCombat;
 
     private double gateSecondsRemaining;
 
@@ -45,6 +46,20 @@ public class TeamSafeZoneElement implements MapElement {
             double gateLineX,
             double initialCountdownSeconds
     ) {
+        this(teamId, teamColor, minX, maxX, minY, maxY, gateLineX, initialCountdownSeconds, true);
+    }
+
+    public TeamSafeZoneElement(
+            int teamId,
+            Color teamColor,
+            double minX,
+            double maxX,
+            double minY,
+            double maxY,
+            double gateLineX,
+            double initialCountdownSeconds,
+            boolean blocksCombat
+    ) {
         this.teamId = teamId;
         this.teamColor = teamColor;
         this.minX = minX;
@@ -53,6 +68,7 @@ public class TeamSafeZoneElement implements MapElement {
         this.maxY = maxY;
         this.gateLineX = gateLineX;
         this.gateSecondsRemaining = Math.max(0.0, initialCountdownSeconds);
+        this.blocksCombat = blocksCombat;
     }
 
     /**
@@ -142,6 +158,11 @@ public class TeamSafeZoneElement implements MapElement {
     }
 
     public int getTeamId() { return teamId; }
+    public boolean isBlocksCombat() { return blocksCombat; }
+    public double getMinX() { return minX; }
+    public double getMaxX() { return maxX; }
+    public double getMinY() { return minY; }
+    public double getMaxY() { return maxY; }
     public double getCenterX() { return (minX + maxX) * 0.5; }
     public double getCenterY() { return (minY + maxY) * 0.5; }
 }

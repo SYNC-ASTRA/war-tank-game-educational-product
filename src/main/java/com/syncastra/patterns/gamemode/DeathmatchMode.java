@@ -155,13 +155,8 @@ public class DeathmatchMode implements GameMode {
     }
 
     private void respawnFfaTank(GameWorld world, Tank deadTank) {
-        List<Point> avoid = new ArrayList<>();
-        for (Tank other : world.getTanks()) {
-            if (other.isAlive()) {
-                avoid.add(new Point((int) other.getX(), (int) other.getY()));
-            }
-        }
-        Point spawn = world.getMap().findRandomFreePosition(42.0, avoid, 160.0);
+        // Reaparición garantizada sin solaparse con ningún tanque vivo en todo el mapa
+        Point spawn = world.findSafeRespawnPoint(0, false);
         Tank reborn = new TankBuilder()
                 .withPlayerId(deadTank.getPlayerId())
                 .withTeamId(0)

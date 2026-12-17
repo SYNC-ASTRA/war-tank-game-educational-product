@@ -148,6 +148,91 @@ public class GameWorld {
     }
 
     /**
+     * Busca una posición segura de reaparición garantizando que no exista ningún tanque vivo dentro
+     * de un radio de seguridad (evita spawns superpuestos o bugeados).
+     *
+     * <p>Si {@code restrictToOwnStrip} es {@code true} y el equipo tiene una franja lateral
+     * ({@code TeamSafeZoneElement}), la búsqueda se restringe estrictamente dentro de esa franja;
+     * en los demás modos busca en todo el mapa.
+     */
+    public Point findSafeRespawnPoint(int teamId, boolean restrictToOwnStrip) {
+        final double minTankSeparation = 84.0;
+        final double wallClearance = 36.0;
+
+        List<Point> alivePositions = new ArrayList<>();
+        for (Tank t : tanks) {
+            if (t.isAlive()) {
+                alivePositions.add(new Point((int) Math.round(t.getX()), (int) Math.round(t.getY())));
+            }
+        }
+
+        var strip = restrictToOwnStrip ? map.getTeamSafeZone(teamId) : null;
+        if (strip != null) {
+            int minX = (int) Math.ceil(strip.getMinX() + 34);
+            int maxX = (int) Math.floor(strip.getMaxX() - 34);
+            int minY = (int) Math.ceil(strip.getMinY() + 46);
+            int maxY = (int) Math.floor(strip.getMaxY() - 46);
+
+            Point bestFallback = new Point((int) strip.getCenterX(), (int) strip.getCenterY());
+            double bestFallbackMinDist = -1.0;
+
+            for (int py = minY; py <= maxY; py += 22) {
+                for (int px = minX; px <= maxX; px += 22) {
+                    if (map.collidesWithCircle(px, py, wallClearance)) {
+                        continue;
+                    }
+                    double nearestTank = minDistanceToPoints(px, py, alivePositions);
+                    if (nearestTank >= minTankSeparation) {
+                        return new Point(px, py);
+                    }
+                    if (nearestTank > bestFallbackMinDist) {
+                        bestFallbackMinDist = nearestTank;
+                        bestFallback = new Point(px, py);
+                    }
+                }
+            }
+            return bestFallback;
+        }
+
+        // Modos sin franja (Deathmatch, Supervivencia, etc.): buscar en todo el mapa sin solapamiento
+        Point candidate = map.findRandomFreePosition(42.0, alivePositions, minTankSeparation);
+        if (minDistanceToPoints(candidate.x, candidate.y, alivePositions) >= minTankSeparation) {
+            return candidate;
+        }
+
+        // Respaldo maximizando la distancia al tanque más cercano
+        Point bestFallback = candidate;
+        double bestDist = minDistanceToPoints(candidate.x, candidate.y, alivePositions);
+        for (int py = 64; py < map.getHeight() - 64; py += 36) {
+            for (int px = 64; px < map.getWidth() - 64; px += 36) {
+                if (map.collidesWithCircle(px, py, wallClearance)) {
+                    continue;
+                }
+                double d = minDistanceToPoints(px, py, alivePositions);
+                if (d > bestDist) {
+                    bestDist = d;
+                    bestFallback = new Point(px, py);
+                }
+            }
+        }
+        return bestFallback;
+    }
+
+    private double minDistanceToPoints(double x, double y, List<Point> points) {
+        if (points.isEmpty()) {
+            return Double.MAX_VALUE;
+        }
+        double min = Double.MAX_VALUE;
+        for (Point p : points) {
+            double d = Math.hypot(x - p.x, y - p.y);
+            if (d < min) {
+                min = d;
+            }
+        }
+        return min;
+    }
+
+    /**
      * Reemplaza un tanque destruido por una nueva instancia (para respawns en Deathmatch y CTF).
      */
     public void replaceTank(Tank oldTank, Tank newTank, TankAiStrategy aiStrategy) {
@@ -241,10 +326,10 @@ public class GameWorld {
                 commands = buildKeyboardCommands(binding, pressedKeys);
             }
 
-            boolean inSafeZone = map != null && map.isTankInOwnSafeZone(tank);
+            boolean shieldedInSafeZone = map != null && map.isTankShieldedInOwnSafeZone(tank);
             for (TankCommand cmd : commands) {
-                // No permitir disparar desde dentro de la zona segura (ni durante cuenta regresiva)
-                if (inSafeZone && cmd instanceof FireCommand) {
+                // No permitir disparar desde dentro de zonas con escudo (5v5 o durante barrera cerrada)
+                if (shieldedInSafeZone && cmd instanceof FireCommand) {
                     continue;
                 }
                 cmd.execute(tank, dt, map, tanks, projectiles);
@@ -312,17 +397,17 @@ public class GameWorld {
                 continue;
             }
 
-            // Si un proyectil entra en una zona segura de equipo, se absorbe sin causar daño
-            if (map != null && map.isInAnySafeZone(projectile.getX(), projectile.getY())) {
+            // Si un proyectil entra en una zona con escudo de combate (5v5), se absorbe sin causar daño
+            if (map != null && map.isInAnyCombatShieldZone(projectile.getX(), projectile.getY())) {
                 projectile.markExpired();
                 iterator.remove();
                 continue;
             }
 
-            // Verificar impacto directo contra cualquier tanque vivo (ignora tanques en su zona segura)
+            // Verificar impacto directo contra cualquier tanque vivo (respeta escudo de zona segura en 5v5)
             Tank hitTank = null;
             for (Tank tank : tanks) {
-                if (projectile.collidesWith(tank) && !(map != null && map.isTankInOwnSafeZone(tank))) {
+                if (projectile.collidesWith(tank) && !(map != null && map.isTankShieldedInOwnSafeZone(tank))) {
                     hitTank = tank;
                     break;
                 }
@@ -365,7 +450,7 @@ public class GameWorld {
         ));
         double radius = Math.max(projectile.getSplashRadius(), 36.0);
         for (Tank tank : tanks) {
-            if (!tank.isAlive() || (map != null && map.isTankInOwnSafeZone(tank))) {
+            if (!tank.isAlive() || (map != null && map.isTankShieldedInOwnSafeZone(tank))) {
                 continue;
             }
             // Sin daño en área a aliados del mismo equipo

@@ -327,15 +327,25 @@ public class GameViewPanel extends JPanel {
             centerHudLabel.setText(world.getGameMode().getHudStatusText(world) + mapLabel);
         }
 
-        if (tanks.size() >= 2 && s.getConfig().getGameMode() != com.syncastra.patterns.gamemode.GameModeType.SURVIVAL) {
-            Tank t2 = tanks.get(1);
-            p2HudLabel.setText(String.format("%s: %d pts · %s (%d HP)",
-                    t2.getName(), s.getPlayer2Score(),
-                    t2.getWeaponStrategy().getDisplayName(),
-                    t2.getBaseState().getCurrentHealth()));
+        com.syncastra.patterns.gamemode.GameModeType modeType = s.getConfig().getGameMode();
+        if (modeType == com.syncastra.patterns.gamemode.GameModeType.PVP_CLASSIC
+                || modeType == com.syncastra.patterns.gamemode.GameModeType.PVE_DUEL
+                || modeType == com.syncastra.patterns.gamemode.GameModeType.KING_OF_THE_HILL) {
+            if (tanks.size() >= 2) {
+                Tank t2 = tanks.get(1);
+                p2HudLabel.setText(String.format("%s: %d pts · %s (%d HP)",
+                        t2.getName(), s.getPlayer2Score(),
+                        t2.getWeaponStrategy().getDisplayName(),
+                        t2.getBaseState().getCurrentHealth()));
+            }
+        } else if (modeType == com.syncastra.patterns.gamemode.GameModeType.TEAM_BATTLE
+                || modeType == com.syncastra.patterns.gamemode.GameModeType.CAPTURE_THE_FLAG) {
+            long redAlive = tanks.stream().filter(t -> t.getTeamId() == 1 && t.isAlive()).count();
+            long blueAlive = tanks.stream().filter(t -> t.getTeamId() == 2 && t.isAlive()).count();
+            p2HudLabel.setText("Rojo: " + redAlive + " vivos · Azul: " + blueAlive + " vivos");
         } else {
             long botsAlive = tanks.stream().filter(t -> t.isBot() && t.isAlive()).count();
-            p2HudLabel.setText("Bots activos: " + botsAlive);
+            p2HudLabel.setText("Bots vivos: " + botsAlive);
         }
     }
 

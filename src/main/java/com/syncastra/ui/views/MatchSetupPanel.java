@@ -59,6 +59,8 @@ public class MatchSetupPanel extends JPanel {
     private final JComboBox<GameModeType> modeCombo;
     private final JComboBox<String> mapCombo;
     private final JComboBox<Integer> roundsCombo;
+    private final JComboBox<Integer> botsCombo;
+    private final JPanel botsPairPanel;
     private final JCheckBox hardAiCheck;
     private final JCheckBox destructibleWallsCheck;
 
@@ -95,17 +97,21 @@ public class MatchSetupPanel extends JPanel {
             mapCombo.addItem(String.format("Laberinto #%02d", i));
         }
         roundsCombo = new JComboBox<>(new Integer[]{1, 3, 5, 7});
+        botsCombo = new JComboBox<>(new Integer[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10});
+        botsPairPanel = labelPair("Bots (1-10):", botsCombo);
+
         hardAiCheck = new JCheckBox("IA Difícil (Cazador)");
         hardAiCheck.setOpaque(false);
         hardAiCheck.setForeground(UiTheme.TEXT_PRIMARY);
 
-        destructibleWallsCheck = new JCheckBox("Muros Destructibles (Composite)", true);
+        destructibleWallsCheck = new JCheckBox("Muros Destructibles", true);
         destructibleWallsCheck.setOpaque(false);
         destructibleWallsCheck.setForeground(UiTheme.TEXT_PRIMARY);
 
         controlsRow.add(labelPair("Modo:", modeCombo));
         controlsRow.add(labelPair("Mapa:", mapCombo));
         controlsRow.add(labelPair("Rondas:", roundsCombo));
+        controlsRow.add(botsPairPanel);
         controlsRow.add(hardAiCheck);
         controlsRow.add(destructibleWallsCheck);
         topCard.add(controlsRow, BorderLayout.CENTER);
@@ -126,10 +132,10 @@ public class MatchSetupPanel extends JPanel {
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
 
-        JButton btnBack = UiTheme.createSecondaryButton("← Volver al Menú");
+        JButton btnBack = UiTheme.createSecondaryButton("← Cambiar Modo");
         JButton btnStart = UiTheme.createSuccessButton("¡INICIAR BATALLA! →");
 
-        btnBack.addActionListener(e -> window.navigateTo(ScreenId.MAIN_MENU));
+        btnBack.addActionListener(e -> window.navigateTo(ScreenId.MODE_SELECT));
         btnStart.addActionListener(e -> {
             if (applyFormToSession()) {
                 window.startMatch();
@@ -152,6 +158,7 @@ public class MatchSetupPanel extends JPanel {
         modeCombo.setSelectedItem(cfg.getGameMode());
         mapCombo.setSelectedIndex(cfg.getMapNumber());
         roundsCombo.setSelectedItem(cfg.getTargetRoundsToWin());
+        botsCombo.setSelectedItem(cfg.getDeathmatchBotCount());
         hardAiCheck.setSelected(cfg.isHardAi());
         destructibleWallsCheck.setSelected(cfg.isDestructibleWallsEnabled());
 
@@ -170,15 +177,18 @@ public class MatchSetupPanel extends JPanel {
         boolean usesRounds = (mode != GameModeType.SURVIVAL);
         roundsCombo.setEnabled(usesRounds);
 
-        boolean usesAi = (mode == GameModeType.PVE_DUEL || mode == GameModeType.SURVIVAL || mode == GameModeType.KING_OF_THE_HILL);
+        botsPairPanel.setVisible(mode == GameModeType.DEATHMATCH);
+
+        boolean usesAi = (mode != GameModeType.PVP_CLASSIC);
         hardAiCheck.setEnabled(usesAi);
 
-        if (mode == GameModeType.SURVIVAL) {
-            p2Card.setModeState(false, "En Supervivencia enfrentarás oleadas progresivas de bots.");
-        } else if (mode == GameModeType.PVE_DUEL) {
-            p2Card.setModeState(true, "Controlado por IA (puedes personalizar su color).");
-        } else {
-            p2Card.setModeState(true, "Controles: " + session.getConfig().getPlayer2Controls().formatSummary());
+        switch (mode) {
+            case SURVIVAL -> p2Card.setModeState(false, "En Supervivencia enfrentarás oleadas progresivas de bots.");
+            case DEATHMATCH -> p2Card.setModeState(false, "Arena FFA: hasta 10 bots, cada uno con color único.");
+            case TEAM_BATTLE -> p2Card.setModeState(false, "5 Tanques Rojos (tú + 4 bots) vs 5 Tanques Azules.");
+            case CAPTURE_THE_FLAG -> p2Card.setModeState(false, "3 vs 3: Equipo Rojo vs Equipo Azul por la bandera.");
+            case PVE_DUEL -> p2Card.setModeState(true, "Controlado por IA (puedes personalizar su color).");
+            default -> p2Card.setModeState(true, "Controles: " + session.getConfig().getPlayer2Controls().formatSummary());
         }
     }
 
@@ -189,8 +199,9 @@ public class MatchSetupPanel extends JPanel {
             return false;
         }
         GameModeType mode = (GameModeType) modeCombo.getSelectedItem();
+        boolean needsP2Name = (mode == GameModeType.PVP_CLASSIC || mode == GameModeType.PVE_DUEL || mode == GameModeType.KING_OF_THE_HILL);
         String p2Name = p2Card.getEnteredName();
-        if (mode != GameModeType.SURVIVAL && (p2Name.isEmpty() || p2Name.length() > 14)) {
+        if (needsP2Name && (p2Name.isEmpty() || p2Name.length() > 14)) {
             JOptionPane.showMessageDialog(this, "El nombre del Jugador 2 debe tener entre 1 y 14 caracteres.");
             return false;
         }
@@ -200,6 +211,8 @@ public class MatchSetupPanel extends JPanel {
         cfg.setMapNumber(mapCombo.getSelectedIndex());
         Integer rounds = (Integer) roundsCombo.getSelectedItem();
         cfg.setTargetRoundsToWin(rounds != null ? rounds : 3);
+        Integer bots = (Integer) botsCombo.getSelectedItem();
+        cfg.setDeathmatchBotCount(bots != null ? bots : 6);
         cfg.setHardAi(hardAiCheck.isSelected());
         cfg.setDestructibleWallsEnabled(destructibleWallsCheck.isSelected());
 

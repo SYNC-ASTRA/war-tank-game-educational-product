@@ -111,6 +111,30 @@ public class ResultPanel extends JPanel {
             return;
         }
 
+        if (mode == GameModeType.DEATHMATCH) {
+            headlineLabel.setText("¡FIN DE DEATHMATCH!");
+            headlineLabel.setForeground(UiTheme.ACCENT_PURPLE);
+            winnerLabel.setText("Campeón: " + session.getMatchWinnerName());
+            statsLabel.setText("Tus bajas: " + session.getPlayer1Score()
+                    + " · Bots en arena: " + session.getConfig().getDeathmatchBotCount());
+            winnerTankPreview.setColors(session.getPlayer1().getBaseColor(), session.getPlayer1().getCannonColor());
+            return;
+        }
+
+        if (mode == GameModeType.CAPTURE_THE_FLAG || mode == GameModeType.TEAM_BATTLE) {
+            headlineLabel.setText("¡VICTORIA DE EQUIPO!");
+            headlineLabel.setForeground(UiTheme.ACCENT_WARNING);
+            winnerLabel.setText(session.getMatchWinnerName());
+            statsLabel.setText(String.format("Marcador final: Equipo Rojo (%d) - (%d) Equipo Azul",
+                    session.getPlayer1Score(), session.getPlayer2Score()));
+            boolean redWon = session.getPlayer1Score() >= session.getPlayer2Score();
+            winnerTankPreview.setColors(
+                    redWon ? new java.awt.Color(239, 68, 68) : new java.awt.Color(56, 189, 248),
+                    redWon ? new java.awt.Color(250, 204, 21) : new java.awt.Color(186, 230, 253)
+            );
+            return;
+        }
+
         if (session.isDrawMatch()) {
             headlineLabel.setText("¡EMPATE!");
             headlineLabel.setForeground(UiTheme.ACCENT_PRIMARY);

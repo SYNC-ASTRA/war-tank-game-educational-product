@@ -83,33 +83,22 @@ public class MainMenuPanel extends JPanel {
         buttons.setLayout(new BoxLayout(buttons, BoxLayout.Y_AXIS));
         buttons.setOpaque(false);
 
-        JButton btnPlay = UiTheme.createSuccessButton("Configurar Partida (PvP / PvE / Modos)");
-        JButton btnQuickBot = UiTheme.createPrimaryButton("Duelo Rápido vs IA");
-        JButton btnSurvival = UiTheme.createButton("Modo Supervivencia (Oleadas)", UiTheme.ACCENT_WARNING, new Color(15, 23, 42), 260, 40);
+        JButton btnPlay = UiTheme.createSuccessButton("▶  JUGAR");
+        btnPlay.setFont(AssetManager.getInstance().getArcadeFont(16f));
         JButton btnSettings = UiTheme.createSecondaryButton("Ajustes de Audio y Controles");
         JButton btnPatterns = UiTheme.createSecondaryButton("Mapa Educativo de Patrones");
         JButton btnCredits = UiTheme.createSecondaryButton("Créditos SYNC-ASTRA");
         JButton btnExit = UiTheme.createDangerButton("Salir");
 
-        JButton[] allButtons = {btnPlay, btnQuickBot, btnSurvival, btnSettings, btnPatterns, btnCredits, btnExit};
+        JButton[] allButtons = {btnPlay, btnSettings, btnPatterns, btnCredits, btnExit};
         for (JButton b : allButtons) {
             b.setAlignmentX(Component.CENTER_ALIGNMENT);
-            b.setMaximumSize(new java.awt.Dimension(340, 42));
+            b.setMaximumSize(new java.awt.Dimension(340, b == btnPlay ? 52 : 42));
             buttons.add(b);
-            buttons.add(Box.createVerticalStrut(8));
+            buttons.add(Box.createVerticalStrut(b == btnPlay ? 14 : 9));
         }
 
-        btnPlay.addActionListener(e -> window.navigateTo(ScreenId.MATCH_SETUP));
-        btnQuickBot.addActionListener(e -> {
-            session.getConfig().setGameMode(GameModeType.PVE_DUEL);
-            session.getConfig().setMapNumber(0);
-            window.startMatch();
-        });
-        btnSurvival.addActionListener(e -> {
-            session.getConfig().setGameMode(GameModeType.SURVIVAL);
-            session.getConfig().setMapNumber(0);
-            window.startMatch();
-        });
+        btnPlay.addActionListener(e -> window.navigateTo(ScreenId.MODE_SELECT));
         btnSettings.addActionListener(e -> window.navigateTo(ScreenId.SETTINGS));
         btnPatterns.addActionListener(e -> showPatternsGuideDialog());
         btnCredits.addActionListener(e -> showCreditsDialog());

@@ -5,6 +5,7 @@ package com.syncastra.ui;
  */
 public enum ScreenId {
     MAIN_MENU,
+    MODE_SELECT,
     MATCH_SETUP,
     SETTINGS,
     GAME,

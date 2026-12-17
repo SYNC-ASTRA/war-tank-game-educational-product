@@ -9,6 +9,7 @@ import com.syncastra.patterns.observer.GameEventBus;
 import com.syncastra.ui.views.GameViewPanel;
 import com.syncastra.ui.views.MainMenuPanel;
 import com.syncastra.ui.views.MatchSetupPanel;
+import com.syncastra.ui.views.ModeSelectPanel;
 import com.syncastra.ui.views.ResultPanel;
 import com.syncastra.ui.views.SettingsPanel;
 
@@ -49,12 +50,14 @@ public class MainWindow extends JFrame {
         this.eventBus.subscribe(patternLog);
 
         MainMenuPanel menuPanel = new MainMenuPanel(this, session);
+        ModeSelectPanel modeSelectPanel = new ModeSelectPanel(this, session);
         this.setupPanel = new MatchSetupPanel(this, session);
         SettingsPanel settingsPanel = new SettingsPanel(this, session);
         this.gamePanel = new GameViewPanel(this, session, eventBus, patternLog);
         this.resultPanel = new ResultPanel(this, session);
 
         rootContainer.add(menuPanel, ScreenId.MAIN_MENU.name());
+        rootContainer.add(modeSelectPanel, ScreenId.MODE_SELECT.name());
         rootContainer.add(setupPanel, ScreenId.MATCH_SETUP.name());
         rootContainer.add(settingsPanel, ScreenId.SETTINGS.name());
         rootContainer.add(gamePanel, ScreenId.GAME.name());
@@ -81,7 +84,8 @@ public class MainWindow extends JFrame {
         if (screenId != ScreenId.GAME) {
             gamePanel.stopLoop();
         }
-        if (screenId == ScreenId.MAIN_MENU || screenId == ScreenId.MATCH_SETUP || screenId == ScreenId.SETTINGS) {
+        if (screenId == ScreenId.MAIN_MENU || screenId == ScreenId.MODE_SELECT
+                || screenId == ScreenId.MATCH_SETUP || screenId == ScreenId.SETTINGS) {
             SoundManager.getInstance().playMusic(SoundManager.MUSIC_MENU);
         }
         if (screenId == ScreenId.MATCH_SETUP) {

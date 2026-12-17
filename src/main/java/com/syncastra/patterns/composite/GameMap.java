@@ -45,7 +45,7 @@ public class GameMap {
                 : (1 + this.random.nextInt(AssetManager.TOTAL_MAPS));
 
         BufferedImage image = AssetManager.getInstance().getMapImage(this.mapNumber);
-        this.baseLayer = new ImageMazeLayer(image, classicStyle);
+        this.baseLayer = new ImageMazeLayer(image, MapTheme.forMapNumber(this.mapNumber), classicStyle);
 
         this.rootGroup = new MapGroup("MapRoot");
         this.dynamicElementsGroup = new MapGroup("DynamicElements");
@@ -300,6 +300,10 @@ public class GameMap {
 
     public int getMapNumber() {
         return mapNumber;
+    }
+
+    public MapTheme getTheme() {
+        return baseLayer.getTheme();
     }
 
     public MapGroup getRootGroup() {

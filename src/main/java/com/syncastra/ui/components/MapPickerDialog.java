@@ -1,6 +1,7 @@
 package com.syncastra.ui.components;
 
 import com.syncastra.assets.AssetManager;
+import com.syncastra.patterns.composite.MapTheme;
 import com.syncastra.ui.UiTheme;
 
 import javax.swing.BorderFactory;
@@ -52,7 +53,8 @@ public class MapPickerDialog extends JDialog {
         for (int i = 1; i <= AssetManager.TOTAL_MAPS; i++) {
             final int mapNum = i;
             BufferedImage raw = assets.getMapImage(mapNum);
-            JButton tile = new JButton(String.format("Laberinto #%02d", mapNum));
+            MapTheme theme = MapTheme.forMapNumber(mapNum);
+            JButton tile = new JButton(String.format("#%02d · %s", mapNum, theme.getDisplayName()));
             tile.setHorizontalTextPosition(SwingConstants.CENTER);
             tile.setVerticalTextPosition(SwingConstants.BOTTOM);
             tile.setFont(UiTheme.FONT_SMALL.deriveFont(java.awt.Font.BOLD));

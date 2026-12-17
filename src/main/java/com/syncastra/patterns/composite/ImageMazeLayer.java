@@ -20,17 +20,23 @@ public class ImageMazeLayer implements MapElement {
     private final int width;
     private final int height;
     private final boolean[][] wallGrid;
-    private boolean classicStyle;
+    private final MapTheme theme;
+    private final boolean classicStyle;
 
     /**
      * Construye una capa de laberinto a partir de una imagen PNG, precalculando la matriz O(1)
-     * y generando la apariencia visual (táctica con relieve o clásica original).
+     * y generando la apariencia visual (bioma táctico con relieve o clásico original).
      */
     public ImageMazeLayer(BufferedImage mapImage) {
-        this(mapImage, false);
+        this(mapImage, MapTheme.URBAN_CONCRETE, false);
     }
 
     public ImageMazeLayer(BufferedImage mapImage, boolean classicStyle) {
+        this(mapImage, MapTheme.URBAN_CONCRETE, classicStyle);
+    }
+
+    public ImageMazeLayer(BufferedImage mapImage, MapTheme theme, boolean classicStyle) {
+        this.theme = theme != null ? theme : MapTheme.URBAN_CONCRETE;
         this.classicStyle = classicStyle;
         if (mapImage == null) {
             this.width = 1280;
@@ -83,17 +89,17 @@ public class ImageMazeLayer implements MapElement {
     private BufferedImage buildStyledMapImage() {
         BufferedImage styled = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
 
-        int floorBase = new Color(216, 212, 202).getRGB();
-        int floorGrid = new Color(202, 198, 187).getRGB();
-        int floorGrain = new Color(209, 205, 194).getRGB();
-        int shadowColor = new Color(166, 162, 152).getRGB();
-        int wallMain = new Color(51, 65, 85).getRGB();
-        int wallHighlight = new Color(100, 116, 139).getRGB();
-        int wallBorder = new Color(15, 23, 42).getRGB();
+        int floorBase = theme.getFloorBase();
+        int floorAccent = theme.getFloorAccent();
+        int floorGrain = theme.getFloorGrain();
+        int shadowColor = theme.getShadowColor();
+        int wallMain = theme.getWallMain();
+        int wallHighlight = theme.getWallHighlight();
+        int wallBorder = theme.getWallBorder();
+        int pattern = theme.getPatternStyle();
 
-        // 1. Suelo táctico con losas sutiles de 32x32 y sombra proyectada bajo los muros
+        // Renderizar suelo según el patrón propio del bioma del mapa + muros biselados con sombra
         for (int y = 0; y < height; y++) {
-            boolean gridY = (y % 32 == 0);
             for (int x = 0; x < width; x++) {
                 if (wallGrid[y][x]) {
                     boolean topEdge = (y == 0 || !wallGrid[y - 1][x]);
@@ -109,13 +115,12 @@ public class ImageMazeLayer implements MapElement {
                         styled.setRGB(x, y, wallMain);
                     }
                 } else {
-                    // Sombra sutil de 3 px proyectada hacia abajo-derecha por cualquier muro cercano
                     boolean inShadow = (y >= 3 && x >= 3 && wallGrid[y - 3][x - 3])
                             || (y >= 2 && x >= 2 && wallGrid[y - 2][x - 2]);
                     if (inShadow) {
                         styled.setRGB(x, y, shadowColor);
-                    } else if (gridY || (x % 32 == 0)) {
-                        styled.setRGB(x, y, floorGrid);
+                    } else if (isBiomeAccentPixel(x, y, pattern)) {
+                        styled.setRGB(x, y, floorAccent);
                     } else if (((x * 31 + y * 17) & 15) == 0) {
                         styled.setRGB(x, y, floorGrain);
                     } else {
@@ -125,6 +130,21 @@ public class ImageMazeLayer implements MapElement {
             }
         }
         return styled;
+    }
+
+    private boolean isBiomeAccentPixel(int x, int y, int pattern) {
+        return switch (pattern) {
+            case 1 -> ((y + (int) (Math.sin(x * 0.03) * 6)) % 28) == 0; // Dunas de arena
+            case 2 -> ((x + y) % 44 == 0) || ((x - y + 2000) % 64 == 0); // Grietas/cristales de hielo
+            case 3 -> (((x / 16) + (y / 16)) % 2 == 0) && ((x % 16 == 0) || (y % 16 == 0)); // Trama selva/militar
+            case 4 -> (y % 24 == 0) || (((x + ((y / 24) % 2) * 24) % 48) == 0); // Placas metálicas escalonadas
+            case 5 -> (x % 40 == 0) || (y % 40 == 0) || (x % 40 == 20 && y % 40 == 20); // Cuadrícula cyber
+            default -> (x % 32 == 0) || (y % 32 == 0); // Losas de concreto urbano
+        };
+    }
+
+    public MapTheme getTheme() {
+        return theme;
     }
 
     private BufferedImage createFallbackMap(int w, int h) {

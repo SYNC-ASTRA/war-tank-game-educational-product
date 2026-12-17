@@ -347,7 +347,7 @@ public class GameViewPanel extends JPanel {
 
         if (world.getGameMode() != null) {
             String mapLabel = world.getMap() != null
-                    ? String.format(" · Mapa #%02d/12", world.getMap().getMapNumber())
+                    ? String.format(" · Mapa #%02d (%s)", world.getMap().getMapNumber(), world.getMap().getTheme().getDisplayName())
                     : "";
             centerHudLabel.setText(world.getGameMode().getHudStatusText(world) + mapLabel);
         }

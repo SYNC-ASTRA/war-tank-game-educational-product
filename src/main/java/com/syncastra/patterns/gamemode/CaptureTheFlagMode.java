@@ -23,11 +23,11 @@ import java.util.Map;
  *
  * <p>Coloca dos {@link FlagElement} (hojas del patrón Composite) en extremos opuestos del mapa.
  * Los equipos deben robar la bandera rival y llevarla hasta su propia base; los tanques destruidos
- * reaparecen a los 2.5 segundos cerca de su base.
+ * tardan <b>10 segundos</b> en reaparecer para dar ventana táctica real de captura al equipo rival.
  */
 public class CaptureTheFlagMode implements GameMode {
 
-    private static final double RESPAWN_DELAY_SECONDS = 2.5;
+    public static final double RESPAWN_DELAY_SECONDS = 10.0;
     private static final Color RED_TEAM_COLOR = new Color(239, 68, 68);
     private static final Color BLUE_TEAM_COLOR = new Color(56, 189, 248);
 
@@ -205,8 +205,19 @@ public class CaptureTheFlagMode implements GameMode {
     @Override
     public String getHudStatusText(GameWorld world) {
         GameSession s = world.getSession();
-        return "Captura la Bandera · Rojo " + s.getPlayer1Score() + " - " + s.getPlayer2Score()
-                + " Azul (Meta: " + s.getConfig().getTargetRoundsToWin() + ")";
+        String respawnNote = "";
+        for (Map.Entry<Tank, Double> entry : respawnTimers.entrySet()) {
+            if (!entry.getKey().isBot()) {
+                respawnNote = " · Reapareces en " + (int) Math.ceil(entry.getValue()) + "s";
+                break;
+            }
+        }
+        return "CTF · Rojo " + s.getPlayer1Score() + " - " + s.getPlayer2Score()
+                + " Azul (Meta: " + s.getConfig().getTargetRoundsToWin() + ")" + respawnNote;
+    }
+
+    public double getRespawnRemainingFor(Tank tank) {
+        return respawnTimers.getOrDefault(tank, 0.0);
     }
 
     private void respawnCtfTank(GameWorld world, Tank deadTank) {

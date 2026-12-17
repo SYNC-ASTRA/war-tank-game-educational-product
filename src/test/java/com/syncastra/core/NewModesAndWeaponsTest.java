@@ -9,6 +9,7 @@ import com.syncastra.patterns.composite.DestructibleWallElement;
 import com.syncastra.patterns.composite.GameMap;
 import com.syncastra.patterns.gamemode.CaptureTheFlagMode;
 import com.syncastra.patterns.gamemode.GameModeType;
+import com.syncastra.patterns.gamemode.TeamBattleMode;
 import com.syncastra.patterns.observer.GameEventBus;
 import com.syncastra.patterns.strategy.ai.HunterBotStrategy;
 import com.syncastra.patterns.strategy.projectile.HomingRocket;
@@ -164,5 +165,52 @@ class NewModesAndWeaponsTest {
         assertNotNull(ctf.getBlueFlag());
         assertTrue(ctf.getRedFlag().isAtHome());
         assertTrue(ctf.getBlueFlag().isAtHome());
+
+        // Destruir un tanque y comprobar que su regeneración tarda 10 segundos
+        Tank p1 = world.getTanks().get(0);
+        p1.takeDamage(500);
+        assertFalse(p1.isAlive());
+        world.update(0.05, Set.of());
+        assertTrue(ctf.getRespawnRemainingFor(p1) > 9.0, "El respawn en CTF debe durar 10 segundos");
+    }
+
+    @Test
+    void teamBattleSafeZonesSpawnInsideStripsBlockFireHealAndOpenAfterCountdown() {
+        GameSession session = new GameSession();
+        session.getConfig().setGameMode(GameModeType.TEAM_BATTLE);
+        session.getConfig().setMapNumber(1);
+
+        GameWorld world = new GameWorld(session, new GameEventBus());
+        world.startNewMatch();
+
+        TeamBattleMode mode = assertInstanceOf(TeamBattleMode.class, world.getGameMode());
+        assertTrue(mode.isGateClosed(), "La barrera vertical debe iniciar cerrada con contador de 5s");
+
+        // Todos los tanques deben aparecer dentro de la zona segura de su equipo
+        for (Tank t : world.getTanks()) {
+            assertTrue(world.getMap().isTankInOwnSafeZone(t),
+                    "El tanque " + t.getName() + " debe spawnear dentro de su franja segura");
+        }
+
+        // Intentar disparar dentro de la zona segura no genera proyectiles
+        int fireKey = session.getConfig().getPlayer1Controls().getFireKey();
+        world.update(0.02, Set.of(fireKey));
+        assertTrue(world.getProjectiles().isEmpty(), "No se puede disparar desde la zona segura");
+
+        // Dañar al jugador 1 dentro de su zona segura y verificar que se cura con el tiempo
+        Tank p1 = world.getTanks().get(0);
+        p1.takeDamage(50);
+        int damagedHp = p1.getBaseState().getCurrentHealth();
+        for (int i = 0; i < 40; i++) {
+            world.update(0.05, Set.of());
+        }
+        assertTrue(p1.getBaseState().getCurrentHealth() > damagedHp,
+                "Los tanques dentro de su franja segura deben regenerar vida");
+
+        // Avanzar el resto de la cuenta regresiva (total > 5s) -> la barrera vertical se desvanece y abre
+        for (int i = 0; i < 80; i++) {
+            world.update(0.05, Set.of());
+        }
+        assertFalse(mode.isGateClosed(), "La barrera vertical debe abrirse tras los 5 segundos");
     }
 }

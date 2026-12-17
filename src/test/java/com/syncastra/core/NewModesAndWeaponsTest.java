@@ -7,6 +7,7 @@ import com.syncastra.patterns.command.FireCommand;
 import com.syncastra.patterns.command.TankCommand;
 import com.syncastra.patterns.composite.DestructibleWallElement;
 import com.syncastra.patterns.composite.GameMap;
+import com.syncastra.patterns.composite.MapTheme;
 import com.syncastra.patterns.gamemode.CaptureTheFlagMode;
 import com.syncastra.patterns.gamemode.GameModeType;
 import com.syncastra.patterns.gamemode.TeamBattleMode;
@@ -212,5 +213,86 @@ class NewModesAndWeaponsTest {
             world.update(0.05, Set.of());
         }
         assertFalse(mode.isGateClosed(), "La barrera vertical debe abrirse tras los 5 segundos");
+
+        // Permanecer acampando > 6s dentro de la franja segura tras abrirse la barrera -> recibe daño progresivo
+        int hpBeforeCamping = p1.getBaseState().getCurrentHealth();
+        for (int i = 0; i < 160; i++) { // 8 segundos adicionales en la franja
+            world.update(0.05, Set.of());
+        }
+        assertTrue(p1.getBaseState().getCurrentHealth() < hpBeforeCamping,
+                "Quedarse demasiado tiempo en la franja en 5v5 debe aplicar daño progresivo anti-campeo");
+    }
+
+    @Test
+    void ctfAllowsCombatInStripAfterGateDropsFlagOnSpotAndRespawnsWithoutOverlap() {
+        GameSession session = new GameSession();
+        session.getConfig().setGameMode(GameModeType.CAPTURE_THE_FLAG);
+        session.getConfig().setMapNumber(2);
+
+        GameWorld world = new GameWorld(session, new GameEventBus());
+        world.startNewMatch();
+
+        CaptureTheFlagMode ctf = assertInstanceOf(CaptureTheFlagMode.class, world.getGameMode());
+        assertTrue(ctf.isGateClosed(), "CTF debe iniciar con barrera de 5s");
+
+        // Avanzar > 5s para abrir la barrera
+        for (int i = 0; i < 110; i++) {
+            world.update(0.05, Set.of());
+        }
+        assertFalse(ctf.isGateClosed());
+
+        // En CTF se permite disparar dentro de la franja una vez abierta la barrera
+        Tank p1 = world.getTanks().get(0);
+        assertFalse(world.getMap().isTankShieldedInOwnSafeZone(p1),
+                "En CTF la franja no bloquea combate tras abrirse la barrera");
+
+        // Simular que un aliado lleva la bandera azul y muere -> la bandera cae en ese punto exacto
+        ctf.getBlueFlag().pickUp(p1);
+        double deathX = p1.getX();
+        double deathY = p1.getY();
+        p1.takeDamage(500);
+        world.update(0.05, Set.of());
+        assertFalse(ctf.getBlueFlag().isCarried());
+        assertFalse(ctf.getBlueFlag().isAtHome());
+        assertEquals(deathX, ctf.getBlueFlag().getCurrentX(), 1.0);
+        assertEquals(deathY, ctf.getBlueFlag().getCurrentY(), 1.0);
+
+        // Validar que el respawn seguro dentro de la franja nunca cae encima de otro tanque vivo
+        java.awt.Point safeSpawn = world.findSafeRespawnPoint(1, true);
+        assertTrue(world.getMap().getTeamSafeZone(1).containsPoint(safeSpawn.x, safeSpawn.y));
+        for (Tank alive : world.getTanks()) {
+            if (alive.isAlive()) {
+                assertTrue(Math.hypot(safeSpawn.x - alive.getX(), safeSpawn.y - alive.getY()) >= 60.0,
+                        "El punto de reaparición no debe solaparse con otro tanque vivo");
+            }
+        }
+    }
+
+    @Test
+    void terrainAnalyzerRoutesHomingRocketAroundWallsAndMapsHaveDistinctThemes() {
+        // Verificar biomas distintos entre los mapas
+        assertNotEquals(MapTheme.forMapNumber(1), MapTheme.forMapNumber(2));
+        assertNotEquals(MapTheme.forMapNumber(2), MapTheme.forMapNumber(3));
+        assertNotEquals(MapTheme.forMapNumber(3), MapTheme.forMapNumber(6));
+
+        // Muro vertical en x=250 con paso abierto abajo entre y=280..360
+        BufferedImage img = new BufferedImage(500, 400, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, 500, 400);
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, 500, 10);
+        g.fillRect(0, 390, 500, 10);
+        g.fillRect(0, 0, 10, 400);
+        g.fillRect(490, 0, 10, 400);
+        g.fillRect(250, 0, 8, 280);
+        g.fillRect(250, 360, 8, 40);
+        g.dispose();
+
+        GameMap map = new GameMap(img, new Random(7));
+        List<java.awt.Point> rocketPath = map.getTerrainAnalyzer().findRocketPath(100, 100, 400, 100);
+        assertFalse(rocketPath.isEmpty(), "El TerrainAnalyzer debe calcular ruta A* para que el cohete rodee muros");
+        boolean wentThroughDoor = rocketPath.stream().anyMatch(p -> Math.abs(p.x - 250) < 40 && p.y >= 260 && p.y <= 370);
+        assertTrue(wentThroughDoor, "La ruta del cohete debe pasar por la abertura evitando el muro");
     }
 }

@@ -82,18 +82,27 @@ class NewModesAndWeaponsTest {
         world.startNewMatch();
 
         Tank bot = world.getTanks().get(1);
-        // Colocar una caja destructible justo delante del bot en su dirección actual
-        double crateX = bot.getX() + Math.cos(bot.getAngle()) * 65.0;
-        double crateY = bot.getY() + Math.sin(bot.getAngle()) * 65.0;
+        // Elegir una dirección sin muro permanente delante y colocar una caja destructible a 65 px
+        double chosenAngle = bot.getAngle();
+        for (int i = 0; i < 8; i++) {
+            double candidate = i * (Math.PI / 4.0);
+            double cx = bot.getX() + Math.cos(candidate) * 65.0;
+            double cy = bot.getY() + Math.sin(candidate) * 65.0;
+            if (world.getMap().hasLineOfSight(bot.getX(), bot.getY(), cx, cy)) {
+                chosenAngle = candidate;
+                break;
+            }
+        }
+        bot.setAngle(chosenAngle);
+        double crateX = bot.getX() + Math.cos(chosenAngle) * 65.0;
+        double crateY = bot.getY() + Math.sin(chosenAngle) * 65.0;
         DestructibleWallElement crate = new DestructibleWallElement(crateX, crateY, 44.0, 90);
         world.getMap().addDynamicElement(crate);
 
-        if (!world.getMap().isStaticWall(crateX, crateY)) {
-            HunterBotStrategy ai = new HunterBotStrategy();
-            List<TankCommand> cmds = ai.decideCommands(bot, world, 0.016);
-            boolean firesAtCrate = cmds.stream().anyMatch(c -> c instanceof FireCommand);
-            assertTrue(firesAtCrate, "La IA debe detectar una caja destructible delante y disparar para romperla");
-        }
+        HunterBotStrategy ai = new HunterBotStrategy();
+        List<TankCommand> cmds = ai.decideCommands(bot, world, 0.016);
+        boolean firesAtCrate = cmds.stream().anyMatch(c -> c instanceof FireCommand);
+        assertTrue(firesAtCrate, "La IA debe detectar una caja destructible delante y disparar para romperla");
     }
 
     @Test

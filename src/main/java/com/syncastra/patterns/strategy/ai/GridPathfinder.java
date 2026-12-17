@@ -19,9 +19,10 @@ import java.util.PriorityQueue;
 public class GridPathfinder {
 
     private static final int CELL_SIZE = 24;
-    private static final double STATIC_WALL_CLEARANCE = 24.0;
-    private static final double CRATE_CLEARANCE = 22.0;
+    private static final double STATIC_WALL_CLEARANCE = 29.0;
+    private static final double CRATE_CLEARANCE = 23.0;
     private static final double CRATE_TRAVERSAL_COST = 3.2;
+    private static final double WALL_HUG_PENALTY = 1.8;
 
     private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1};
     private static final int[] DY = {0, 0, 1, -1, 1, -1, 1, -1};
@@ -155,11 +156,22 @@ public class GridPathfinder {
             for (int c = 0; c < cols; c++) {
                 Point center = cellCenter(c, r);
                 if (map.collidesStaticWithCircle(center.x, center.y, STATIC_WALL_CLEARANCE)) {
-                    cellCost[r][c] = Double.POSITIVE_INFINITY; // Muro permanente intransitable
+                    cellCost[r][c] = Double.POSITIVE_INFINITY; // Muro permanente intransitable (con margen para el cañón)
                 } else if (map.collidesWithCircle(center.x, center.y, CRATE_CLEARANCE)) {
                     cellCost[r][c] = CRATE_TRAVERSAL_COST; // Bloqueado solo por caja destructible
                 } else {
                     cellCost[r][c] = 1.0; // Camino despejado
+                }
+            }
+        }
+
+        // Penalizar ligeramente las celdas pegadas a un muro para que los bots naveguen por el CENTRO de los pasillos
+        for (int r = 1; r < rows - 1; r++) {
+            for (int c = 1; c < cols - 1; c++) {
+                if (cellCost[r][c] == 1.0) {
+                    if (!isPassable(c - 1, r) || !isPassable(c + 1, r) || !isPassable(c, r - 1) || !isPassable(c, r + 1)) {
+                        cellCost[r][c] += WALL_HUG_PENALTY;
+                    }
                 }
             }
         }

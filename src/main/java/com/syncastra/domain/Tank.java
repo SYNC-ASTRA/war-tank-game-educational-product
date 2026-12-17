@@ -405,7 +405,7 @@ public class Tank {
     }
 
     /**
-     * Renderiza la silueta exacta orientada de colisión (chasis rectangular rojo + cañón verde) al activar F1.
+     * Renderiza la silueta convexa orientada de colisión (chasis + nariz biselada del cañón) al activar F1.
      */
     public void renderDebug(Graphics2D g2d) {
         if (!alive) {
@@ -417,19 +417,33 @@ public class Tank {
 
         double halfL = baseState.getHullHalfLength();
         double halfW = baseState.getHullHalfWidth();
-
-        // Contorno orientado del cuerpo/chasis del tanque
-        copy.setColor(new Color(239, 68, 68, 210));
-        copy.drawRect((int) Math.round(-halfL), (int) Math.round(-halfW),
-                (int) Math.round(halfL * 2), (int) Math.round(halfW * 2));
-
-        // Contorno orientado del cañón que sobresale del chasis
         double barrelTip = weaponStrategy != null ? weaponStrategy.getBarrelTipOffset() : 0.0;
         double barrelHW = weaponStrategy != null ? weaponStrategy.getBarrelHalfWidth() : 0.0;
+
         if (barrelTip > halfL && barrelHW > 0.0) {
-            copy.setColor(new Color(34, 197, 94, 220));
-            copy.drawRect((int) Math.round(halfL), (int) Math.round(-barrelHW),
-                    (int) Math.round(barrelTip - halfL), (int) Math.round(barrelHW * 2));
+            // Contorno convexo (hexágono) que evita muescas cóncavas donde se enganchen paredes delgadas
+            int[] xs = {
+                    (int) Math.round(-halfL),
+                    (int) Math.round(halfL),
+                    (int) Math.round(barrelTip),
+                    (int) Math.round(barrelTip),
+                    (int) Math.round(halfL),
+                    (int) Math.round(-halfL)
+            };
+            int[] ys = {
+                    (int) Math.round(-halfW),
+                    (int) Math.round(-halfW),
+                    (int) Math.round(-barrelHW),
+                    (int) Math.round(barrelHW),
+                    (int) Math.round(halfW),
+                    (int) Math.round(halfW)
+            };
+            copy.setColor(new Color(239, 68, 68, 210));
+            copy.drawPolygon(xs, ys, 6);
+        } else {
+            copy.setColor(new Color(239, 68, 68, 210));
+            copy.drawRect((int) Math.round(-halfL), (int) Math.round(-halfW),
+                    (int) Math.round(halfL * 2), (int) Math.round(halfW * 2));
         }
 
         // Centro de pivote
@@ -439,12 +453,23 @@ public class Tank {
     }
 
     /**
-     * Comprueba si un punto del mundo cae dentro del contorno exacto del tanque (chasis orientado + cañón).
-     *
-     * @param worldX  Coordenada X global.
-     * @param worldY  Coordenada Y global.
-     * @param padding Margen extra (por ejemplo, el radio de una bala).
-     * @return {@code true} si el punto impacta el cuerpo o el cañón del tanque.
+     * Calcula el semiancho local del contorno convexo del tanque en la coordenada frontal {@code localX}.
+     * En el cuerpo es {@code halfW}, y desde el frente del chasis hasta la punta del cañón se estrecha
+     * en diagonal (sin muesca de 90°), impidiendo que un muro delgado quede atrapado entre chasis y cañón.
+     */
+    private double contourHalfWidthAt(double localX, double halfL, double halfW, double barrelTip, double barrelHW) {
+        if (localX <= halfL) {
+            return halfW;
+        }
+        if (barrelTip <= halfL || barrelHW <= 0.0) {
+            return 0.0;
+        }
+        double t = Math.max(0.0, Math.min(1.0, (localX - halfL) / (barrelTip - halfL)));
+        return halfW + (barrelHW - halfW) * t;
+    }
+
+    /**
+     * Comprueba si un punto del mundo cae dentro del contorno convexo del tanque (chasis + nariz del cañón).
      */
     public boolean containsPoint(double worldX, double worldY, double padding) {
         double dx = worldX - x;
@@ -456,21 +481,20 @@ public class Tank {
 
         double halfL = baseState.getHullHalfLength();
         double halfW = baseState.getHullHalfWidth();
-        if (Math.abs(localX) <= halfL + padding && Math.abs(localY) <= halfW + padding) {
-            return true;
-        }
-
         double barrelTip = weaponStrategy != null ? weaponStrategy.getBarrelTipOffset() : 0.0;
         double barrelHW = weaponStrategy != null ? weaponStrategy.getBarrelHalfWidth() : 0.0;
-        if (barrelTip > halfL && barrelHW > 0.0) {
-            return localX >= halfL - padding && localX <= barrelTip + padding
-                    && Math.abs(localY) <= barrelHW + padding;
+        double maxFront = Math.max(halfL, barrelTip);
+
+        if (localX < -halfL - padding || localX > maxFront + padding) {
+            return false;
         }
-        return false;
+        double clampedX = Math.max(-halfL, Math.min(maxFront, localX));
+        double allowedY = contourHalfWidthAt(clampedX, halfL, halfW, barrelTip, barrelHW) + padding;
+        return Math.abs(localY) <= allowedY;
     }
 
     /**
-     * Verifica si el contorno completo del tanque (chasis rectangular + cañón sobresaliente)
+     * Verifica si el contorno convexo completo del tanque (chasis + frente biselado del cañón)
      * puede ocupar la pose {@code (targetX, targetY, targetAngle)} sin tocar muros ni otros tanques.
      */
     public boolean canOccupyPose(double targetX, double targetY, double targetAngle, GameMap map, List<Tank> allTanks) {
@@ -480,35 +504,25 @@ public class Tank {
         double halfW = baseState.getHullHalfWidth();
         double barrelTip = weaponStrategy != null ? weaponStrategy.getBarrelTipOffset() : 0.0;
         double barrelHW = weaponStrategy != null ? weaponStrategy.getBarrelHalfWidth() : 0.0;
+        double maxFront = Math.max(halfL, barrelTip);
 
         if (map != null) {
-            // 1. Muestreo fino (cada 4 px) sobre todo el perímetro e interior del chasis orientado
-            double step = 4.0;
-            for (double lx = -halfL; lx <= halfL + 0.01; lx = nextStep(lx, halfL, step)) {
-                for (double ly = -halfW; ly <= halfW + 0.01; ly = nextStep(ly, halfW, step)) {
-                    // Revisar contorno exterior y ejes internos (los muros miden >= 6 px)
-                    boolean onEdge = Math.abs(lx) >= halfL - 0.5 || Math.abs(ly) >= halfW - 0.5;
-                    boolean onCross = Math.abs(lx) < step || Math.abs(ly) < step;
-                    if (!onEdge && !onCross) {
+            // Escaneo fino cada 4 px sobre el contorno convexo completo (sin muescas cóncavas)
+            double stepX = 4.0;
+            double stepY = 4.0;
+            for (double lx = -halfL; lx <= maxFront + 0.01; lx = nextStep(lx, maxFront, stepX)) {
+                double hw = contourHalfWidthAt(lx, halfL, halfW, barrelTip, barrelHW);
+                boolean isFrontOrBackCap = (lx <= -halfL + 0.5) || (lx >= maxFront - 0.5);
+                for (double ly = -hw; ly <= hw + 0.01; ly = nextStep(ly, hw, stepY)) {
+                    boolean onEdge = isFrontOrBackCap || Math.abs(ly) >= hw - 0.5;
+                    boolean onAxis = Math.abs(lx) < stepX || Math.abs(ly) < stepY;
+                    if (!onEdge && !onAxis) {
                         continue;
                     }
                     double wx = targetX + lx * cos - ly * sin;
                     double wy = targetY + lx * sin + ly * cos;
                     if (map.isWall(wx, wy)) {
                         return false;
-                    }
-                }
-            }
-
-            // 2. Muestreo fino sobre el cañón sobresaliente para impedir que atraviese muros
-            if (barrelTip > halfL && barrelHW > 0.0) {
-                for (double lx = halfL; lx <= barrelTip + 0.01; lx = nextStep(lx, barrelTip, 3.5)) {
-                    for (double ly : new double[]{-barrelHW, 0.0, barrelHW}) {
-                        double wx = targetX + lx * cos - ly * sin;
-                        double wy = targetY + lx * sin + ly * cos;
-                        if (map.isWall(wx, wy)) {
-                            return false;
-                        }
                     }
                 }
             }

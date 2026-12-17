@@ -33,9 +33,11 @@ public class HunterBotStrategy implements TankAiStrategy {
     private final GridPathfinder pathfinder = new GridPathfinder();
     private List<Point> currentPath = Collections.emptyList();
     private double repathTimer = 0.0;
-    private double stuckTimer = 0.0;
-    private double lastX = -1;
-    private double lastY = -1;
+    private double progressCheckTimer = 0.0;
+    private double anchorX = -1;
+    private double anchorY = -1;
+    private double escapeTimer = 0.0;
+    private double escapeTurnDir = 1.0;
 
     @Override
     public String getStrategyName() {
@@ -87,28 +89,33 @@ public class HunterBotStrategy implements TankAiStrategy {
             return commands;
         }
 
-        // 4. Si se detuvo rozando un muro, retroceder, cambiar dirección y recalcular camino más corto
-        if (lastX >= 0 && Math.hypot(self.getX() - lastX, self.getY() - lastY) < 0.6) {
-            stuckTimer += deltaSeconds;
-        } else {
-            stuckTimer = 0.0;
-        }
-        lastX = self.getX();
-        lastY = self.getY();
-
-        if (stuckTimer > 0.35) {
-            pathfinder.invalidateCache();
-            repathTimer = 0.0;
-            boolean leftClear = !map.isStaticWall(
-                    self.getX() + Math.cos(self.getAngle() - 0.9) * 44.0,
-                    self.getY() + Math.sin(self.getAngle() - 0.9) * 44.0
-            );
+        // 4. Maniobra comprometida de escape si el bot no avanzó (evita quedarse pegado a esquinas)
+        if (escapeTimer > 0.0) {
+            escapeTimer -= deltaSeconds;
             commands.add(new MoveCommand(-1.0));
-            commands.add(new RotateCommand(leftClear ? -1.0 : 1.0));
-            if (stuckTimer > 0.65) {
-                stuckTimer = 0.0;
-            }
+            commands.add(new RotateCommand(escapeTurnDir));
             return commands;
+        }
+
+        progressCheckTimer += deltaSeconds;
+        if (anchorX < 0) {
+            anchorX = self.getX();
+            anchorY = self.getY();
+        } else if (progressCheckTimer >= 0.40) {
+            double distMoved = Math.hypot(self.getX() - anchorX, self.getY() - anchorY);
+            anchorX = self.getX();
+            anchorY = self.getY();
+            progressCheckTimer = 0.0;
+            boolean wantsToMove = !currentPath.isEmpty();
+            if (distMoved < 5.0 && wantsToMove) {
+                pathfinder.invalidateCache();
+                repathTimer = 0.0;
+                escapeTimer = 0.60;
+                escapeTurnDir = EasyBotStrategy.chooseOpenTurnDirection(self, map);
+                commands.add(new MoveCommand(-1.0));
+                commands.add(new RotateCommand(escapeTurnDir));
+                return commands;
+            }
         }
 
         // 5. Seleccionar objetivo prioritario y calcular el camino más corto A*

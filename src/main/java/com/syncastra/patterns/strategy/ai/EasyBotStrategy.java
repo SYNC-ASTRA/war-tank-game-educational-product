@@ -24,6 +24,11 @@ public class EasyBotStrategy implements TankAiStrategy {
     private List<Point> currentPath = Collections.emptyList();
     private double repathTimer = 0.0;
     private double shootCooldown = 0.0;
+    private double progressCheckTimer = 0.0;
+    private double anchorX = -1;
+    private double anchorY = -1;
+    private double escapeTimer = 0.0;
+    private double escapeTurnDir = 1.0;
 
     @Override
     public String getStrategyName() {
@@ -38,6 +43,35 @@ public class EasyBotStrategy implements TankAiStrategy {
         }
 
         GameMap map = world.getMap();
+
+        // Maniobra comprometida de escape si el bot quedó trabado contra una esquina o muro
+        if (escapeTimer > 0.0) {
+            escapeTimer -= deltaSeconds;
+            commands.add(new MoveCommand(-1.0));
+            commands.add(new RotateCommand(escapeTurnDir));
+            return commands;
+        }
+
+        progressCheckTimer += deltaSeconds;
+        if (anchorX < 0) {
+            anchorX = self.getX();
+            anchorY = self.getY();
+        } else if (progressCheckTimer >= 0.45) {
+            double distMoved = Math.hypot(self.getX() - anchorX, self.getY() - anchorY);
+            anchorX = self.getX();
+            anchorY = self.getY();
+            progressCheckTimer = 0.0;
+            if (distMoved < 5.0 && !currentPath.isEmpty()) {
+                escapeTimer = 0.55;
+                escapeTurnDir = chooseOpenTurnDirection(self, map);
+                pathfinder.invalidateCache();
+                repathTimer = 0.0;
+                commands.add(new MoveCommand(-1.0));
+                commands.add(new RotateCommand(escapeTurnDir));
+                return commands;
+            }
+        }
+
         Tank target = findNearestEnemy(self, world.getTanks());
         Point modeGoal = world.getGameMode() != null ? world.getGameMode().getBotObjectiveFor(self, world) : null;
         Point goal = modeGoal != null ? modeGoal : (target != null ? new Point((int) target.getX(), (int) target.getY()) : null);
@@ -94,6 +128,23 @@ public class EasyBotStrategy implements TankAiStrategy {
         }
 
         return commands;
+    }
+
+    static double chooseOpenTurnDirection(Tank self, GameMap map) {
+        double leftSpace = measureRayDistance(self.getX(), self.getY(), self.getAngle() - 1.15, map, 120.0);
+        double rightSpace = measureRayDistance(self.getX(), self.getY(), self.getAngle() + 1.15, map, 120.0);
+        return leftSpace >= rightSpace ? -1.0 : 1.0;
+    }
+
+    static double measureRayDistance(double x, double y, double angle, GameMap map, double maxDist) {
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        for (double d = 12.0; d <= maxDist; d += 12.0) {
+            if (map.isStaticWall(x + cos * d, y + sin * d)) {
+                return d;
+            }
+        }
+        return maxDist;
     }
 
     static void steerTowardsWaypoint(Tank self, Point waypoint, GameMap map, List<TankCommand> commands, double speedFactor) {

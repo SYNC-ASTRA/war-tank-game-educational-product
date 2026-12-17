@@ -11,6 +11,7 @@ public class GameConfig {
     private GameModeType gameMode = GameModeType.PVP_CLASSIC;
     private int mapNumber = 0; // 0 = Mapa aleatorio
     private int targetRoundsToWin = 3;
+    private int deathmatchBotCount = 6; // Entre 1 y 10 bots en modo Deathmatch
     private boolean destructibleWallsEnabled = true;
     private boolean hardAi = false;
 
@@ -29,7 +30,12 @@ public class GameConfig {
 
     public int getTargetRoundsToWin() { return targetRoundsToWin; }
     public void setTargetRoundsToWin(int targetRoundsToWin) {
-        this.targetRoundsToWin = Math.max(1, Math.min(9, targetRoundsToWin));
+        this.targetRoundsToWin = Math.max(1, Math.min(15, targetRoundsToWin));
+    }
+
+    public int getDeathmatchBotCount() { return deathmatchBotCount; }
+    public void setDeathmatchBotCount(int deathmatchBotCount) {
+        this.deathmatchBotCount = Math.max(1, Math.min(10, deathmatchBotCount));
     }
 
     public boolean isDestructibleWallsEnabled() { return destructibleWallsEnabled; }

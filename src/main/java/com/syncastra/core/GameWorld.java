@@ -147,6 +147,28 @@ public class GameWorld {
     }
 
     /**
+     * Reemplaza un tanque destruido por una nueva instancia (para respawns en Deathmatch y CTF).
+     */
+    public void replaceTank(Tank oldTank, Tank newTank, TankAiStrategy aiStrategy) {
+        int idx = tanks.indexOf(oldTank);
+        if (idx >= 0) {
+            tanks.set(idx, newTank);
+        } else {
+            tanks.add(newTank);
+        }
+        botControllers.remove(oldTank);
+        if (aiStrategy != null) {
+            botControllers.put(newTank, aiStrategy);
+        }
+    }
+
+    /**
+     * Busca la estrategia de IA asignada a un tanque bot.
+     */
+    public TankAiStrategy getBotStrategy(Tank tank) {
+        return botControllers.get(tank);
+    }
+    /**
      * Registra una zona de captura en el mapa compuesto (usada en Rey de la Colina).
      */
     public void setControlZone(ControlZoneElement zone) {
@@ -297,7 +319,7 @@ public class GameWorld {
                 if (projectile.getSplashRadius() > 0.0) {
                     triggerSplashExplosion(projectile);
                 } else {
-                    boolean destroyed = hitTank.takeDamage(projectile.getDamage());
+                    boolean destroyed = hitTank.takeDamage(projectile.getDamage(), projectile.getOwner());
                     if (destroyed) {
                         explosions.add(new ExplosionEffect(hitTank.getX(), hitTank.getY(), 110));
                     }
@@ -336,7 +358,7 @@ public class GameWorld {
             }
             double dist = Math.hypot(tank.getX() - projectile.getX(), tank.getY() - projectile.getY());
             if (dist <= radius + tank.getCollisionRadius()) {
-                boolean destroyed = tank.takeDamage(projectile.getDamage());
+                boolean destroyed = tank.takeDamage(projectile.getDamage(), projectile.getOwner());
                 if (destroyed) {
                     explosions.add(new ExplosionEffect(tank.getX(), tank.getY(), 116));
                 }

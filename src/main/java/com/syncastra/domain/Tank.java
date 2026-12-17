@@ -50,6 +50,7 @@ public class Tank {
 
     private TankBaseState baseState;
     private WeaponStrategy weaponStrategy;
+    private Tank lastAttacker;
     private final List<Projectile> activeProjectiles = new ArrayList<>();
 
     public Tank(
@@ -327,8 +328,18 @@ public class Tank {
      * @return {@code true} si el tanque fue destruido con este golpe.
      */
     public boolean takeDamage(int rawDamage) {
+        return takeDamage(rawDamage, null);
+    }
+
+    /**
+     * Aplica daño registrando quién fue el último atacante (para conteo de bajas en Deathmatch).
+     */
+    public boolean takeDamage(int rawDamage, Tank attacker) {
         if (!alive || rawDamage <= 0) {
             return false;
+        }
+        if (attacker != null && attacker != this) {
+            this.lastAttacker = attacker;
         }
         int effective = baseState.applyDamage(rawDamage);
         if (baseState.getCurrentHealth() <= 0) {
@@ -372,6 +383,14 @@ public class Tank {
         }
         Graphics2D copy = (Graphics2D) g2d.create();
         copy.translate(x, y);
+
+        // Anillo sutil de equipo en modos Rojo (1) vs Azul (2) para identificación instantánea
+        if (teamId == 1 || teamId == 2) {
+            Color teamRing = (teamId == 1) ? new Color(239, 68, 68, 165) : new Color(56, 189, 248, 165);
+            copy.setColor(teamRing);
+            copy.drawOval(-28, -28, 56, 56);
+        }
+
         copy.rotate(angle);
 
         BufferedImage baseSprite = baseState.getSprite(baseColor);
@@ -593,5 +612,6 @@ public class Tank {
     public double getCollisionRadius() { return COLLISION_RADIUS; }
     public TankBaseState getBaseState() { return baseState; }
     public WeaponStrategy getWeaponStrategy() { return weaponStrategy; }
+    public Tank getLastAttacker() { return lastAttacker; }
     public List<Projectile> getActiveProjectiles() { return activeProjectiles; }
 }

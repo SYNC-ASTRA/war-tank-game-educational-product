@@ -23,6 +23,9 @@ public final class GameModeFactory {
             case PVE_DUEL -> new PveDuelMode();
             case SURVIVAL -> new SurvivalMode();
             case KING_OF_THE_HILL -> new KingOfTheHillMode();
+            case CAPTURE_THE_FLAG -> new CaptureTheFlagMode();
+            case DEATHMATCH -> new DeathmatchMode();
+            case TEAM_BATTLE -> new TeamBattleMode();
         };
     }
 }
